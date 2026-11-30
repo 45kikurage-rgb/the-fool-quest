@@ -306,7 +306,7 @@
   "lossUpdate": "Manually record, edit and delete separate TikTok Lite and Coupon losses by date; preserve the gross source; net amounts subtract losses once",
   "lossDisplay": "Combined daily losses shown in red at the top-right of the date band on two lines (label over amount), on loss days only; daily and monthly totals are net of losses",
   "upgradeTestRunId": 46363708785,
-  "publicationStatus": "PUBLISHING_PENDING_VERIFICATION",
+  "publicationStatus": "PUBLISHED_VERIFIED",
   "displayName": "Aruno-Result",
   "releaseStatus": "FONT_UNIFICATION_PHYSICAL_PENDING",
   "updateRecommended": false,
@@ -354,5 +354,41 @@
   "releaseEvidence": "aruno-result-code51-release-evidence.json",
   "launcherBackground": "#FFFFFF",
   "launcherArtworkUnchanged": true,
-  "launcherIconResource": "@drawable/zz_aruno_launcher_white"
+  "launcherIconResource": "@drawable/zz_aruno_launcher_white",
+  "publicVerification": {
+    "versionCode": 51,
+    "versionName": "0.1.50",
+    "sourceCommit": "488472c2ef91b36edf2876cb29844629ffa411eb",
+    "releaseCommit": "f38196725c6db17beadc9095bee47b9fd0c9ee13",
+    "sha256": "c66657071ea3770a8204fcfa2c5f5ee5bb444da027e81ff6abb4ca9c28ec8142",
+    "size": 1449623,
+    "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730",
+    "verifiedAt": "2026-11-30T07:06:53Z",
+    "origins": [
+      {
+        "origin": "https://the-fool-quest.45kikurage.workers.dev",
+        "http": 200,
+        "pageVersion": 51,
+        "manifestVersion": 51,
+        "apkSha256": "c66657071ea3770a8204fcfa2c5f5ee5bb444da027e81ff6abb4ca9c28ec8142",
+        "apkBytes": 1449623,
+        "certificateMatches": true,
+        "certificateVerification": "Public bytes exactly equal the existing-certificate signed APK verified against the ops signing receipt in run46363708785.",
+        "previousCode50Retained": true
+      },
+      {
+        "origin": "https://45kikurage-rgb.github.io/the-fool-quest",
+        "http": 200,
+        "pageVersion": 51,
+        "manifestVersion": 51,
+        "apkSha256": "c66657071ea3770a8204fcfa2c5f5ee5bb444da027e81ff6abb4ca9c28ec8142",
+        "apkBytes": 1449623,
+        "certificateMatches": true,
+        "certificateVerification": "Public bytes exactly equal the existing-certificate signed APK verified against the ops signing receipt in run46363708785.",
+        "previousCode50Retained": true
+      }
+    ],
+    "physicalDeviceVerified": false,
+    "formalOperationConfirmed": false
+  }
 }

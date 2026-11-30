@@ -62,7 +62,7 @@
     "日の合計額のサイズ（60〜140%）と太さ（太字／普通）を表示設定に追加し、色設定を全てパレット化しました。",
     "金額計算・保存データの形式・package・既存署名は変更なし（復元互換を維持）。"
   ],
-  "publicationStatus": "PUBLISHING_PENDING_VERIFICATION",
+  "publicationStatus": "PUBLISHED_VERIFIED",
   "distributionUrls": [
     "https://the-fool-quest.45kikurage.workers.dev/widget-download.html",
     "https://45kikurage-rgb.github.io/the-fool-quest/widget-download.html"
@@ -74,5 +74,41 @@
   "physicalDeviceVerified": false,
   "formalOperationConfirmed": false,
   "historicalDataLoss": "code32 cause remains undetermined; previously lost physical-device data is not claimed recovered.",
-  "transferMethod": "Existing signed artifact registered in the publication PR was verified byte-identical to the ops signing receipt (run 46363708785) by SHA-256 and Git blob; no rebuild or re-signing."
+  "transferMethod": "Existing signed artifact registered in the publication PR was verified byte-identical to the ops signing receipt (run 46363708785) by SHA-256 and Git blob; no rebuild or re-signing.",
+  "publicVerification": {
+    "versionCode": 51,
+    "versionName": "0.1.50",
+    "sourceCommit": "488472c2ef91b36edf2876cb29844629ffa411eb",
+    "releaseCommit": "f38196725c6db17beadc9095bee47b9fd0c9ee13",
+    "sha256": "c66657071ea3770a8204fcfa2c5f5ee5bb444da027e81ff6abb4ca9c28ec8142",
+    "size": 1449623,
+    "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730",
+    "verifiedAt": "2026-11-30T07:06:53Z",
+    "origins": [
+      {
+        "origin": "https://the-fool-quest.45kikurage.workers.dev",
+        "http": 200,
+        "pageVersion": 51,
+        "manifestVersion": 51,
+        "apkSha256": "c66657071ea3770a8204fcfa2c5f5ee5bb444da027e81ff6abb4ca9c28ec8142",
+        "apkBytes": 1449623,
+        "certificateMatches": true,
+        "certificateVerification": "Public bytes exactly equal the existing-certificate signed APK verified against the ops signing receipt in run46363708785.",
+        "previousCode50Retained": true
+      },
+      {
+        "origin": "https://45kikurage-rgb.github.io/the-fool-quest",
+        "http": 200,
+        "pageVersion": 51,
+        "manifestVersion": 51,
+        "apkSha256": "c66657071ea3770a8204fcfa2c5f5ee5bb444da027e81ff6abb4ca9c28ec8142",
+        "apkBytes": 1449623,
+        "certificateMatches": true,
+        "certificateVerification": "Public bytes exactly equal the existing-certificate signed APK verified against the ops signing receipt in run46363708785.",
+        "previousCode50Retained": true
+      }
+    ],
+    "physicalDeviceVerified": false,
+    "formalOperationConfirmed": false
+  }
 }

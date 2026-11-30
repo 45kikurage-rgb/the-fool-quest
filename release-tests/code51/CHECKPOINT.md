@@ -1,6 +1,6 @@
 # Aruno-Result code51 checkpoint
 
-Status: PUBLISHING_PENDING_VERIFICATION
+Status: PUBLISHED_VERIFIED
 Target: versionCode 51 / versionName 0.1.50
 Change: the 2026-11-30 detailed review follow-up release. All in-app
 screens now use the bundled Corporate-Logo-Rounded-Bold font (previously
@@ -65,7 +65,7 @@ c66657071ea3770a8204fcfa2c5f5ee5bb444da027e81ff6abb4ca9c28ec8142,
 1,449,623 bytes, certificate unchanged
 (8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730).
 Source commit 488472c2ef91b36edf2876cb29844629ffa411eb (PR #71 merge).
-Publication metadata is registered in the publication PR.
+Publication metadata is registered in the publication PR. Publication completed: PR #72 merged to main as f38196725c6db17beadc9095bee47b9fd0c9ee13. Both origins (Cloudflare Workers and GitHub Pages) were re-fetched and serve code51 with the identical APK SHA-256 and bytes; the code50 APK is retained. Details are recorded in releases/aruno-result-code51-release-evidence.json.
 Pixel 10 physical acceptance remains separate and unconfirmed.
 
 ## Remaining gates
