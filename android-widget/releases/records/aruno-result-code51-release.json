@@ -1,0 +1,14 @@
+{
+  "applicationId": "com.aruno.foolquest.widget.next",
+  "version": "0.1.50",
+  "versionCode": 51,
+  "file": "aruno-result-0.1.50.apk",
+  "size": 1449623,
+  "sha256": "c66657071ea3770a8204fcfa2c5f5ee5bb444da027e81ff6abb4ca9c28ec8142",
+  "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730",
+  "minSdk": 26,
+  "targetSdk": 35,
+  "sourceCommit": "488472c2ef91b36edf2876cb29844629ffa411eb",
+  "signingRunId": 46363708785,
+  "softwareTestRunId": 46355221734
+}

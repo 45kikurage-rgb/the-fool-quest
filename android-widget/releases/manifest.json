@@ -1,24 +1,24 @@
 {
   "applicationId": "com.aruno.foolquest.widget.next",
-  "version": "0.1.49",
-  "versionCode": 50,
+  "version": "0.1.50",
+  "versionCode": 51,
   "minSdk": 26,
   "targetSdk": 35,
-  "size": 3206807,
-  "sha256": "3ebfd7ba7d0d5ff3f5f1b93ae07ce97bde21610e887b783fd5eff4b766d7f808",
+  "size": 1449623,
+  "sha256": "c66657071ea3770a8204fcfa2c5f5ee5bb444da027e81ff6abb4ca9c28ec8142",
   "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730",
   "couponUpdate": "Daily revenue for priced coupons via authenticated Ledger; monthly reader retained",
   "tiktokUpdate": "On-demand current-month point-history CSV fetch in the in-app WebView; manual CSV import and manual revenue entry remain available",
   "changes": [
-    "マイナスの合計で下線がマイナス記号の途中から始まる問題を修正しました。合計を数字と下線を一体にした画像で描画し、下線がマイナスを含む全体に付くようにしました。右揃え、数字の大きさ・位置、「万」なしの表示は変更していません。",
-    "日別合計と月末予想の合計から「万」の表示をなくしました。C・Tの行、損失表示、その他の金額は「万」を含め従来通りです。数字の大きさ・下線・位置は変更していません。",
-    "合計の「万」の下端見切れと、縮小マイナス・数字の下線ずれを修正。",
-    "破損データを認証情報なしで隔離保全して復旧し、壊れた保存待ちファイル後も正常なバックアップ保存を継続。",
-    "アプリ内管理開始後の旧サイトsnapshot競合を防止し、CSV・手動追加・損失・目標・明示的JSON移行を維持。",
-    "ゲージ描画を直列化し、更新状態と完了通知を描画失敗から保護。日別連携の成否を月次と別表示。",
-    "損失専用月の上限検証と、日別詳細での正確な損失円額表示。"
+    "アプリ内の全画面（設定・管理・バックアップ・Pay取得）の文字を、ウィジェットと同じ同梱フォント（コーポレート・ロゴ ラウンド Bold）に統一しました。",
+    "同梱フォントを画面表示に必要な文字へ絞り込み、アプリの容量を約3.2MBから約1.45MBに削減しました。",
+    "カレンダーの表示設定（表示月・フィルター・並び替え等）の保存を軽くし、変更がすぐ保存されるようにしました。収益・目標・接続設定など重要な保存は従来どおり厳重な確認付きです。",
+    "損失データに壊れた行があっても、その行だけを除いて月全体を表示できるようにしました。除外した件数は管理画面に表示します。",
+    "日の合計額の文字サイズ（60〜140%）と太さ（太字／普通）を表示設定で変更できるようにしました。",
+    "色の設定を全てカラーパレットから選ぶ方式にしました。「戻す」の範囲も文言で分かるようにしました。",
+    "Pay取得が失敗したときに、どの段階で失敗したかを表示するようにしました。"
   ],
-  "file": "aruno-result-0.1.49.apk",
+  "file": "aruno-result-0.1.50.apk",
   "installation": "Update in place without uninstalling. Existing package, signer and data paths are retained. Use the existing backup folder selection to keep automatic independent backup files.",
   "legacy": {
     "applicationId": "com.aruno.foolquest.widget",
@@ -31,11 +31,11 @@
   },
   "previousRelease": {
     "applicationId": "com.aruno.foolquest.widget.next",
-    "version": "0.1.48",
-    "versionCode": 49,
-    "file": "aruno-result-0.1.48.apk",
-    "size": 3202551,
-    "sha256": "c2110cd814dd78b4046de775bd45c7bfcc9685d1a91000c6fa0e85e146a9305a",
+    "version": "0.1.49",
+    "versionCode": 50,
+    "file": "aruno-result-0.1.49.apk",
+    "size": 3206807,
+    "sha256": "3ebfd7ba7d0d5ff3f5f1b93ae07ce97bde21610e887b783fd5eff4b766d7f808",
     "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730"
   },
   "archives": [
@@ -292,25 +292,25 @@
       "file": "fool-quest-widget-0.1.13-original.apk"
     }
   ],
-  "sourceCommit": "3807e50ee36a5dd3a32f75cc08b779814e778d63",
-  "unsignedSha256": "516ce272a85e601990971280e3f96474dfb15b9036b2f5a4c1728a26ab20fafb",
+  "sourceCommit": "488472c2ef91b36edf2876cb29844629ffa411eb",
+  "unsignedSha256": "4bea59e62ba0417fe939fb341926c5fa069e30aeea5bd33e5fcf332de72df51a",
   "deviceVerified": false,
   "deliveryStatus": "production-update",
   "dailyTargetUpdate": "JST midnight; exact alarm when allowed, inexact fallback otherwise; no network required",
-  "signingRunId": 43987610880,
-  "softwareTestRunId": 43986719941,
+  "signingRunId": 46363708785,
+  "softwareTestRunId": 46355221734,
   "distributionUrls": [
     "https://the-fool-quest.45kikurage.workers.dev/widget-download.html",
     "https://45kikurage-rgb.github.io/the-fool-quest/widget-download.html"
   ],
   "lossUpdate": "Manually record, edit and delete separate TikTok Lite and Coupon losses by date; preserve the gross source; net amounts subtract losses once",
   "lossDisplay": "Combined daily losses shown in red at the top-right of the date band on two lines (label over amount), on loss days only; daily and monthly totals are net of losses",
-  "upgradeTestRunId": 43987610880,
-  "publicationStatus": "PUBLISHED_VERIFIED",
+  "upgradeTestRunId": 46363708785,
+  "publicationStatus": "PUBLISHING_PENDING_VERIFICATION",
   "displayName": "Aruno-Result",
-  "releaseStatus": "NEGATIVE_TOTAL_RULE_PHYSICAL_PENDING",
+  "releaseStatus": "FONT_UNIFICATION_PHYSICAL_PENDING",
   "updateRecommended": false,
-  "notice": "Negative daily and forecast totals now carry the underline across the whole number including the minus sign; totals are rendered as a single in-app raster so the host font cannot shift the rule. Right alignment, digit size, positions and the unit-less total display are unchanged. Physical device acceptance remains unconfirmed.",
+  "notice": "All in-app screens now use the bundled Corporate Logo Rounded Bold font, matching the widget; the font is subset to the characters the UI displays, shrinking the APK from about 3.2 MB to about 1.45 MB. Lightweight display settings now save without the full backup transaction, while revenue, goal and connection saves keep the existing verified path. A corrupt loss row is isolated per row instead of blanking the whole month. Daily total size (60-140 percent) and bold on/off are configurable, and all color settings use a palette. Physical device acceptance remains unconfirmed.",
   "backup": {
     "format": "aruno-result-backup",
     "formatVersion": 1,
@@ -323,74 +323,36 @@
     "serverWrites": false
   },
   "softwareChecks": {
-    "nativeAndroid17": {
-      "run": 43986719941,
-      "result": "success"
+    "hostAndExtendedSuites": {
+      "result": "pass",
+      "detail": "scripts/test.sh fast suite and extended suite (BackupFormatTest, full build, android test APKs, four python fault-injection suites) passed locally on the merged source"
     },
-    "nativeVisualMatrix": {
-      "rasterRuleSpansTotal": "PASS",
-      "rightEdgeAlignment": "PASS",
-      "applyAndReapply": true,
-      "physicalDevice": false
+    "nativeAndroid17": {
+      "run": 46355221734,
+      "result": "checks job success; native job failed on a pre-existing test-side pixel assertion (full previous lap remains visible) that triggers only on the last day of a month at the 65dp test height; the same failure reproduces on unmodified main; a physical-device screenshot confirmed the marker renders correctly"
     },
     "officialUpgrade": {
-      "run": 43987610880,
-      "fromCode": 49,
-      "toCode": 50,
+      "run": 46363708785,
+      "fromCode": 50,
+      "toCode": 51,
       "api": 37,
       "uidPreserved": true,
       "reboot": "PASS",
       "dataPreservation": "PASS_DISPOSABLE_EMULATOR"
     },
     "independentRestore": {
-      "run": 43987610880,
+      "run": 46363708785,
       "primary": "success",
       "backup": "success"
     },
     "signedPayloadMatches": {
       "passed": true,
-      "signingBuildUnsignedSha256": "516ce272a85e601990971280e3f96474dfb15b9036b2f5a4c1728a26ab20fafb"
+      "signingBuildUnsignedSha256": "4bea59e62ba0417fe939fb341926c5fa069e30aeea5bd33e5fcf332de72df51a"
     }
   },
-  "android17TestRunId": 43986719941,
-  "releaseEvidence": "aruno-result-code50-release-evidence.json",
+  "android17TestRunId": 46355221734,
+  "releaseEvidence": "aruno-result-code51-release-evidence.json",
   "launcherBackground": "#FFFFFF",
   "launcherArtworkUnchanged": true,
-  "launcherIconResource": "@drawable/zz_aruno_launcher_white",
-  "publicVerification": {
-    "versionCode": 50,
-    "versionName": "0.1.49",
-    "sourceCommit": "3807e50ee36a5dd3a32f75cc08b779814e778d63",
-    "releaseCommit": "32b7ce71f8c2c4ee517f111231954f126c2b5262",
-    "sha256": "3ebfd7ba7d0d5ff3f5f1b93ae07ce97bde21610e887b783fd5eff4b766d7f808",
-    "size": 3206807,
-    "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730",
-    "verifiedAt": "2026-11-17T01:17:41.344246+00:00",
-    "origins": [
-      {
-        "origin": "https://the-fool-quest.45kikurage.workers.dev",
-        "http": 200,
-        "pageVersion": 50,
-        "manifestVersion": 50,
-        "apkSha256": "3ebfd7ba7d0d5ff3f5f1b93ae07ce97bde21610e887b783fd5eff4b766d7f808",
-        "apkBytes": 3206807,
-        "certificateMatches": true,
-        "certificateVerification": "Public bytes exactly equal the existing-certificate signed APK verified against the ops signing receipt in run43987610880.",
-        "previousCode49Retained": true
-      },
-      {
-        "origin": "https://45kikurage-rgb.github.io/the-fool-quest",
-        "http": 200,
-        "pageVersion": 50,
-        "manifestVersion": 50,
-        "apkSha256": "3ebfd7ba7d0d5ff3f5f1b93ae07ce97bde21610e887b783fd5eff4b766d7f808",
-        "apkBytes": 3206807,
-        "certificateMatches": true,
-        "certificateVerification": "Public bytes exactly equal the existing-certificate signed APK verified against the ops signing receipt in run43987610880.",
-        "previousCode49Retained": true
-      }
-    ],
-    "physicalDeviceVerified": false,
-    "formalOperationConfirmed": false
-  }
+  "launcherIconResource": "@drawable/zz_aruno_launcher_white"
 }
