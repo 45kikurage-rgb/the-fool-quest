@@ -67,6 +67,7 @@ public final class PayFetchActivity extends Activity {
 
         status = new TextView(this);
         status.setTextSize(16);
+        BundledFont.apply(status);
         status.setPadding(dp(4), dp(8), dp(4), dp(8));
         content.addView(status);
         login = button("ログイン画面を開く", () -> {
@@ -318,17 +319,23 @@ public final class PayFetchActivity extends Activity {
         String expectedMonth = month;
         status.setText("データ更新中… CSVを検証しています");
         new Thread(() -> {
+            // Item 8-1: name the stage that failed, so a failure report
+            // distinguishes a transfer problem from a CSV problem.
+            String stage = "受取データの変換";
             try {
                 byte[] bytes = java.util.Base64.getDecoder().decode(data.toString());
                 if (bytes.length > PayFetchPolicy.MAX_BYTES) throw new IllegalArgumentException("CSVが大きすぎます");
+                stage = "CSVの検証";
                 VatonRevenueCsv.CsvResult parsed = VatonRevenueCsv.parseCsv(bytes);
+                stage = "日別合計の確認";
                 if (!PayFetchPolicy.dailyVerified(parsed, expectedMonth))
                     throw new IllegalArgumentException("CSVの日付と日別合計を確認できませんでした");
                 runOnUiThread(() -> saveReceipt(view, document, name, expectedMonth, parsed, received));
             } catch (Exception e) {
                 String reason = e.getMessage();
+                String label = stage;
                 runOnUiThread(() -> {
-                    if (view == web) fail(reason == null ? "CSVを確認できませんでした" : reason);
+                    if (view == web) fail((reason == null ? "CSVを確認できませんでした" : reason) + "（失敗した段階：" + label + "）");
                 });
             }
         }, "mybest-pay-csv").start();
@@ -389,6 +396,7 @@ public final class PayFetchActivity extends Activity {
         Button button = new Button(this);
         button.setAllCaps(false);
         button.setText(label);
+        BundledFont.apply(button);
         button.setOnClickListener(v -> action.run());
         return button;
     }

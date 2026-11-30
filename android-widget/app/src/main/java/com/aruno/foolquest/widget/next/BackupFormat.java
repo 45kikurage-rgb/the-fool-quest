@@ -14,6 +14,7 @@ final class BackupFormat {
         "text","background","colorTotal","colorTiktok","colorCoupon","colorTargetLine","targetLineWidth",
         "colorTargetMarker","gaugeTickDivisor","colorPaceAchieved","colorPaceBehind","colorPaceLow","colorSecondLap",
         "calendarHeaderMonthAlign","calendarHeaderCategoryAlign","calendarHeaderAmountAlign",
+        "dailyTotalScalePct",
         "opacity","font","left","right","top","bottom","gap","gauge","textGap"));
     static final Set<String> LONGS=new HashSet<>(Arrays.asList("goalTotal","goalTiktok","goalCoupon","tiktok","coupon","importAt","couponAt"));
     static final Set<String> STRINGS=new HashSet<>(Arrays.asList("nativeRevenueV1","couponRevenueMonthlyV1","couponRevenueDailyV2","importMonth","couponMonth"));
@@ -21,8 +22,21 @@ final class BackupFormat {
         if(INTS.contains(k)||k.matches("calendar\\.(filter|summary|forecastHidden)\\.[0-9]+"))return "int";
         if(LONGS.contains(k))return "long";
         if(STRINGS.contains(k)||k.matches("calendar\\.month\\.[0-9]+"))return "string";
-        return "paceColors".equals(k)?"boolean":null;
+        return "paceColors".equals(k)||"dailyTotalBold".equals(k)?"boolean":null;
     }
+    /**
+     * Display-state keys (code51 item 2-1). Changes limited to these keys skip
+     * the backup transaction in BackupCoordinator.commit: they are redraw
+     * state, not revenue data. The keys stay in the backup format itself, so
+     * captures still include them, restores still apply them, and backups
+     * written by older versions decode unchanged. Communication status keys
+     * (error, errorCode, lastFailureCode, lastFailureAt) are not allowlisted
+     * at all, so failure records already bypass the transaction. The
+     * daily-total scale and weight (code51 extra item) are display state
+     * too and are light by explicit instruction, although they live in
+     * DisplaySettings.
+     */
+    static boolean lightKey(String k){return k.startsWith("calendar.")||"dailyTotalScalePct".equals(k)||"dailyTotalBold".equals(k);}
     static Map<String,Object> select(Map<String,?> source){
         Map<String,Object> out=new TreeMap<>();
         for(Map.Entry<String,?> e:source.entrySet())if(type(e.getKey())!=null)out.put(e.getKey(),e.getValue());

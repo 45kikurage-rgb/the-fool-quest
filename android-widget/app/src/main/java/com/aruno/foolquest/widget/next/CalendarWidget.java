@@ -39,6 +39,14 @@ public class CalendarWidget extends AppWidgetProvider {
     // rule spans the reduced minus and digits at one baseline; the small
     // unit below it is not underlined.
     private static final int DAILY_TOTAL_FLAGS=Paint.ANTI_ALIAS_FLAG|Paint.FAKE_BOLD_TEXT_FLAG|Paint.SUBPIXEL_TEXT_FLAG;
+    // Weight choice for the daily total (code51 extra item, corrected
+    // design): the bundled font is Bold-only and has no textStyle bold in
+    // the layout styles; the total's extra weight is this fake-bold pass.
+    // 太字 = DAILY_TOTAL_FLAGS as always (the default); 普通 = the same
+    // flags without FAKE_BOLD, i.e. the look of the C/T detail digits.
+    private static int dailyTotalFlags(boolean bold){
+        return Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG|(bold?Paint.FAKE_BOLD_TEXT_FLAG:0);
+    }
     private static final String[] SUMMARY_LABELS={"Total","Coupon","TikTok"};
     static int[] ids(Context c){
         int[] calendar=ids(c,CalendarWidget.class);
@@ -83,29 +91,36 @@ public class CalendarWidget extends AppWidgetProvider {
             renderer.post(()->{try{renderOne(app,id);}catch(RuntimeException failed){android.util.Log.w("AruMyBest","Calendar refresh failed after saving data");}});
             return;
         }
-        AppWidgetManager manager=AppWidgetManager.getInstance(c);
-        AppWidgetProviderInfo info=manager.getAppWidgetInfo(id);
-        if(info==null)return;
-        boolean combined=info.provider.equals(new ComponentName(c,CombinedWidget.class));
-        if(!combined&&!info.provider.equals(new ComponentName(c,CalendarWidget.class)))return;
-        String month=CalendarWidgetState.month(c,id);
-        int filter=CalendarWidgetState.filter(c,id),summary=CalendarWidgetState.summary(c,id);
-        CalendarRevenueData.Month data=CalendarRevenueData.read(c,month);
-        long now=System.currentTimeMillis();
-        Bundle options=manager.getAppWidgetOptions(id);
-        RemoteViews views;
-        if(combined){
-            RevenueStore.Data revenue=RevenueStore.read(c);
-            DisplaySettings settings=DisplaySettings.load(RevenueStore.prefs(c));
-            views=RevenueWidget.sizedViews(c,options,CombinedWidget.MIN_HEIGHT,460,
-                (w,h)->CombinedWidget.buildViews(c,id,month,filter,summary,data,now,revenue,settings,w,h));
-        }else{
-            views=RevenueWidget.sizedViews(c,options,236,360,
-                (w,h)->buildViews(c,id,month,filter,summary,data,now,w,h));
+        try {
+            AppWidgetManager manager=AppWidgetManager.getInstance(c);
+            AppWidgetProviderInfo info=manager.getAppWidgetInfo(id);
+            if(info==null)return;
+            boolean combined=info.provider.equals(new ComponentName(c,CombinedWidget.class));
+            if(!combined&&!info.provider.equals(new ComponentName(c,CalendarWidget.class)))return;
+            String month=CalendarWidgetState.month(c,id);
+            int filter=CalendarWidgetState.filter(c,id),summary=CalendarWidgetState.summary(c,id);
+            CalendarRevenueData.Month data=CalendarRevenueData.read(c,month);
+            long now=System.currentTimeMillis();
+            Bundle options=manager.getAppWidgetOptions(id);
+            RemoteViews views;
+            if(combined){
+                RevenueStore.Data revenue=RevenueStore.read(c);
+                DisplaySettings settings=DisplaySettings.load(RevenueStore.prefs(c));
+                views=RevenueWidget.sizedViews(c,options,CombinedWidget.MIN_HEIGHT,460,
+                    (w,h)->CombinedWidget.buildViews(c,id,month,filter,summary,data,now,revenue,settings,w,h));
+            }else{
+                views=RevenueWidget.sizedViews(c,options,236,360,
+                    (w,h)->buildViews(c,id,month,filter,summary,data,now,w,h));
+            }
+            manager.updateAppWidget(id,views);
+            rememberHeader(c,id,month,data);
+            fullRenderCount++;
+            RenderStatus.recordSuccess(c,"カレンダー");
+        } catch(RuntimeException failed) {
+            // Item 4-4: keep the previous widget view, but make the failure
+            // visible instead of letting it vanish into a catch block.
+            RenderStatus.recordFailure(c,"カレンダー",failed);
         }
-        manager.updateAppWidget(id,views);
-        rememberHeader(c,id,month,data);
-        fullRenderCount++;
 
     }
     static void addStable(RemoteViews parent,int holder,RemoteViews child,int stableId){
@@ -177,8 +192,10 @@ public class CalendarWidget extends AppWidgetProvider {
         float headerSize=Math.min(26f,32f/lineHeight);
         // Preserve the hierarchy even for exceptional large month totals.
         totalSize=Math.min(totalSize,headerSize/1.25f);
+        DisplaySettings displaySettings=DisplaySettings.load(RevenueStore.prefs(c));
+        int totalFlags=dailyTotalFlags(displaySettings.dailyTotalBold);
         Paint totalMeasure=new Paint(measure);
-        totalMeasure.setFlags(DAILY_TOTAL_FLAGS);
+        totalMeasure.setFlags(totalFlags);
         TypedValue totalScale=new TypedValue();
         c.getResources().getValue(R.dimen.calendar_daily_total_width_scale,totalScale,true);
         totalMeasure.setTextScaleX(totalScale.getFloat());
@@ -198,11 +215,18 @@ public class CalendarWidget extends AppWidgetProvider {
             Math.min((rowSpace*2.02f-1.25f)/lineHeight,headerSize/1.20f));
         float dailyTotalSize=Math.min(previousDailyTotalSize+3f/(dailyDensity*lineHeight),
             headerSize/1.20f);
-        dailyTotalSize+=6f/(dailyDensity*glyphRatio(totalMeasure));
+        dailyTotalSize+=6f/(dailyDensity*glyphRatio(c,totalMeasure));
         // Preserve code46's numerical size. The existing weighted slot's
         // 9px base also leaves room for the separate 1px rule and native
         // line rounding; no extra font shrink is needed after splitting.
         dailyTotalSize=Math.min(dailyTotalSize,
+            (rowSpace*2.02f-1.25f)/(lineHeight*(1f+DAILY_TOTAL_UNIT_SCALE)));
+        // User scale for the daily total (code51 extra item; 100% keeps the
+        // exact pre-code51 size). The slot-height cap is re-applied here and
+        // the width fit loop below still shrinks the horizontal scale, so
+        // the existing no-overflow guarantees are unchanged.
+        int dailyTotalScalePct=displaySettings.dailyTotalScalePct;
+        if(dailyTotalScalePct!=100)dailyTotalSize=Math.min(dailyTotalSize*dailyTotalScalePct/100f,
             (rowSpace*2.02f-1.25f)/(lineHeight*(1f+DAILY_TOTAL_UNIT_SCALE)));
         // Keep every day's total at one size, including −99.9 (the unit
         // hangs below and takes no width here). A shared horizontal scale
@@ -248,8 +272,8 @@ public class CalendarWidget extends AppWidgetProvider {
         totalMeasure.setTextScaleX(dailyTotalScale);
         detailSize=Math.min(detailSize,totalSize*0.90f);
         lossSize=Math.min(lossSize,detailSize);
-        detailSize=Math.max(1f,detailSize-2f/(dailyDensity*glyphRatio(measure)));
-        lossSize=Math.max(1f,lossSize-2f/(dailyDensity*glyphRatio(measure)));
+        detailSize=Math.max(1f,detailSize-2f/(dailyDensity*glyphRatio(c,measure)));
+        lossSize=Math.max(1f,lossSize-2f/(dailyDensity*glyphRatio(c,measure)));
         // The loss block shares the date band with the day number; reserve
         // the widest two-digit date plus a small gap, and fit the loss
         // amount into what remains of the cell width.
@@ -279,7 +303,7 @@ public class CalendarWidget extends AppWidgetProvider {
                     float forecastTitleSize=Math.max(1f,Math.min(dateSize-3f,forecastFitSize));
                     forecast.setTextViewTextSize(R.id.calendar_forecast_title,TypedValue.COMPLEX_UNIT_DIP,forecastTitleSize);
                     forecast.setFloat(R.id.calendar_forecast_title,"setTextScaleX",Math.min(1f,100*forecastBudget/(forecastTitleSize*measure.measureText("月末予想"))));
-                    forecast.setInt(R.id.calendar_forecast_total,"setPaintFlags",DAILY_TOTAL_FLAGS);
+                    forecast.setInt(R.id.calendar_forecast_total,"setPaintFlags",totalFlags);
                     forecast.setFloat(R.id.calendar_forecast_total,"setTextScaleX",dailyTotalScale);
                     int forecastColor=data.totalKnown[0]&&data.totals[0]<0?0xffff9292:0xffffffff;
                     int[] values={R.id.calendar_forecast_total,R.id.calendar_forecast_coupon,R.id.calendar_forecast_tiktok};
@@ -358,7 +382,7 @@ public class CalendarWidget extends AppWidgetProvider {
                     boolean totalKnown=provisional
                         ?(data.known[day][1]||data.days[day][1]>=0)
                         :(data.known[day][0]||data.days[day][0]>=0);
-                    cell.setInt(R.id.calendar_day_total,"setPaintFlags",DAILY_TOTAL_FLAGS);
+                    cell.setInt(R.id.calendar_day_total,"setPaintFlags",totalFlags);
                     cell.setFloat(R.id.calendar_day_total,"setTextScaleX",dailyTotalScale);
                     int totalColor=totalKnown&&total<0&&total!=RevenueMath.UNKNOWN?0xffff9292:0xffffffff;
                     totalAmount(c,cell,R.id.calendar_day_total,CalendarAmountFormatter.totalCompactOrZero(total,totalKnown),
@@ -471,17 +495,30 @@ public class CalendarWidget extends AppWidgetProvider {
         headerOffsets.put(key,offset);views.setFloat(id,"setTranslationY",offset);
     }
     private static final android.util.LruCache<String,Float> headerOffsets=new android.util.LruCache<>(96);
-    private static final float[] digitRatios=new float[2];
-    private static float glyphRatio(Paint paint){
-        int key=paint.isFakeBoldText()?1:0;if(digitRatios[key]>0)return digitRatios[key];
-        Paint.FontMetricsInt metrics=paint.getFontMetricsInt();
-        int width=(int)Math.ceil(paint.measureText("0123456789"))+8,height=metrics.bottom-metrics.top+8;
+    // Item 4-3: the measured ink ratio depends on more than the fake-bold
+    // flag it was originally keyed by. Density, the system font scale, the
+    // paint's text size (which carries the user's daily-total scale) and
+    // the typeface all change the rasterized result, so all are in the key.
+    private static final java.util.Map<String,Float> digitRatios=new java.util.HashMap<>();
+    private static float glyphRatio(Context c,Paint paint){
+        android.util.DisplayMetrics metrics=c.getResources().getDisplayMetrics();
+        String key=(paint.isFakeBoldText()?1:0)
+            +":"+System.identityHashCode(paint.getTypeface())
+            +":"+metrics.densityDpi
+            +":"+Float.floatToIntBits(c.getResources().getConfiguration().fontScale)
+            +":"+Float.floatToIntBits(paint.getTextSize());
+        synchronized(digitRatios){Float cached=digitRatios.get(key);if(cached!=null)return cached;}
+        Paint.FontMetricsInt fm=paint.getFontMetricsInt();
+        int width=(int)Math.ceil(paint.measureText("0123456789"))+8,height=fm.bottom-fm.top+8;
         android.graphics.Bitmap raster=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
         Paint visible=new Paint(paint);visible.setColor(android.graphics.Color.WHITE);
-        new android.graphics.Canvas(raster).drawText("0123456789",4,4-metrics.top,visible);
+        new android.graphics.Canvas(raster).drawText("0123456789",4,4-fm.top,visible);
         int top=height,bottom=-1;int[] pixels=new int[width*height];raster.getPixels(pixels,0,width,0,0,width,height);
         for(int y=0;y<height;y++)for(int x=0;x<width;x++)if((pixels[y*width+x]>>>24)>=160){top=Math.min(top,y);bottom=Math.max(bottom,y);}
-        raster.recycle();return digitRatios[key]=Math.max(.1f,(bottom-top+1)/paint.getTextSize());
+        raster.recycle();
+        float ratio=Math.max(.1f,(bottom-top+1)/paint.getTextSize());
+        synchronized(digitRatios){if(digitRatios.size()>64)digitRatios.clear();digitRatios.put(key,ratio);}
+        return ratio;
     }
     // Render the bundled font before crossing into a launcher's restricted
     // RemoteViews context. The signed amount and its rule share one raster.

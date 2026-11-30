@@ -36,6 +36,21 @@ public final class BackupFormatTest {
         p.remove("couponRevenueDailyV2");
         ok(BackupFormat.canonical(BackupFormat.encode(p)).equals(BackupFormat.canonical(BackupFormat.encode(out))),"round-trip matches full typed settings and data");
         ok(BackupFormat.summary(parsed).contains("SHA-256"),"preview reports integrity");
+        // Item 2-4: pin the allowlist classification itself, so a future edit
+        // cannot silently move a key between the backup transaction, the
+        // light display-state path and the unrecorded set.
+        ok("int".equals(BackupFormat.type("font"))&&"long".equals(BackupFormat.type("goalTotal"))
+            &&"string".equals(BackupFormat.type("nativeRevenueV1"))&&"boolean".equals(BackupFormat.type("paceColors")),"core key types");
+        ok("string".equals(BackupFormat.type("calendar.month.12"))&&"int".equals(BackupFormat.type("calendar.filter.3"))
+            &&"int".equals(BackupFormat.type("calendar.summary.3"))&&"int".equals(BackupFormat.type("calendar.forecastHidden.3")),"calendar key types");
+        ok(BackupFormat.type("error")==null&&BackupFormat.type("errorCode")==null
+            &&BackupFormat.type("lastFailureCode")==null&&BackupFormat.type("lastFailureAt")==null
+            &&BackupFormat.type("myBestCouponDailyCredentialV1")==null,"status and credential keys stay out of backups");
+        ok(BackupFormat.lightKey("calendar.month.3")&&BackupFormat.lightKey("calendar.summary.12")
+            &&BackupFormat.lightKey("dailyTotalScalePct")&&BackupFormat.lightKey("dailyTotalBold")
+            &&"boolean".equals(BackupFormat.type("dailyTotalBold"))
+            &&!BackupFormat.lightKey("nativeRevenueV1")&&!BackupFormat.lightKey("goalTotal")
+            &&!BackupFormat.lightKey("font")&&!BackupFormat.lightKey("couponRevenueDailyV2"),"only calendar display state is light");
         System.out.println("PASS "+checks+" backup format checks");
     }
 }

@@ -25,6 +25,30 @@ final class CalendarTotalRaster {
     }
 
     static Result render(Context c,CharSequence styled,TextPaint actual,int color) {
+        // Item 4-1: the same totals recur on every render (35 day cells plus
+        // the forecast, on every widget refresh). Cache the finished raster
+        // keyed by everything that shapes it: text, pixel size, horizontal
+        // scale, paint flags (including the fake-bold weight choice),
+        // typeface, color and display density. Callers never recycle the
+        // bitmaps they receive, so sharing a cached Result is safe.
+        String key=styled.toString()
+            +":"+Float.floatToIntBits(actual.getTextSize())
+            +":"+Float.floatToIntBits(actual.getTextScaleX())
+            +":"+actual.getFlags()
+            +":"+System.identityHashCode(actual.getTypeface())
+            +":"+color
+            +":"+c.getResources().getDisplayMetrics().densityDpi;
+        synchronized(CACHE){
+            Result cached=CACHE.get(key);
+            if(cached!=null)return cached;
+        }
+        Result result=renderUncached(c,styled,actual,color);
+        synchronized(CACHE){CACHE.put(key,result);}
+        return result;
+    }
+    private static final android.util.LruCache<String,Result> CACHE=new android.util.LruCache<>(96);
+
+    private static Result renderUncached(Context c,CharSequence styled,TextPaint actual,int color) {
         // Retain code49's native height, baseline, spans and horizontal scale.
         // Only the transparent horizontal bearing is removed below, so the
         // total's slot and the C/T rows keep their existing vertical geometry.

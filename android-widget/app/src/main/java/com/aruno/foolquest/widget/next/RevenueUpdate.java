@@ -22,30 +22,36 @@ final class RevenueUpdate {
             if(done!=null)WAITERS.add(done);
             if(!BUSY.compareAndSet(false,true))return;
         }
-        try { RevenueWidget.renderAll(app); } catch(RuntimeException ignored) { }
+        try { RevenueWidget.renderAll(app); } catch(RuntimeException failed) { RenderStatus.recordFailure(app,"更新開始時の再描画",failed); }
         try { EXECUTOR.execute(()->{
             HttpURLConnection con=null;
             try {
-                String month=RevenueMath.month(System.currentTimeMillis());
-                ConnectivityManager connectivity=app.getSystemService(ConnectivityManager.class);
-                if(connectivity!=null&&connectivity.getActiveNetwork()==null)throw new RevenueHttp.Offline();
-                con=(HttpURLConnection)new URL(RevenueStore.API+month).openConnection();
-                String raw=RevenueHttp.read(con);long value;
-                try{value=RevenueStore.validateCoupon(raw,month);}catch(Exception invalid){throw new RevenueHttp.InvalidResponse();}
-                // A request crossing the JST month boundary must not become the new current month.
-                RevenueStore.saveCoupon(app,month,value);
-                java.util.Set<String> months=new java.util.LinkedHashSet<>();
-                for(int id:CalendarWidget.ids(app))months.add(CalendarWidgetState.month(app,id));
-                for(String selected:months){
-                    try{CouponDailyReader.refresh(app,selected);}
-                    catch(Exception unavailable){/* Keep the monthly reader and last verified snapshot independent. */}
+                try {
+                    String month=RevenueMath.month(System.currentTimeMillis());
+                    ConnectivityManager connectivity=app.getSystemService(ConnectivityManager.class);
+                    if(connectivity!=null&&connectivity.getActiveNetwork()==null)throw new RevenueHttp.Offline();
+                    con=(HttpURLConnection)new URL(RevenueStore.API+month).openConnection();
+                    String raw=RevenueHttp.read(con);long value;
+                    try{value=RevenueStore.validateCoupon(raw,month);}catch(Exception invalid){throw new RevenueHttp.InvalidResponse();}
+                    // A request crossing the JST month boundary must not become the new current month.
+                    RevenueStore.saveCoupon(app,month,value);
+                }catch(Exception e){
+                    RevenueStore.saveFailure(app,RevenueFailure.code(e));
+                }finally{
+                    if(con!=null)con.disconnect();
                 }
-            }catch(Exception e){
-                RevenueStore.saveFailure(app,RevenueFailure.code(e));
-            }finally{
-                try { if(con!=null)con.disconnect(); }
-                finally { complete(app); }
-            }
+                // Item 2-5: the daily reader is independent of the monthly
+                // fetch. A monthly failure (offline, invalid reply) must not
+                // skip the daily refresh for the months the widgets show.
+                try {
+                    java.util.Set<String> months=new java.util.LinkedHashSet<>();
+                    for(int id:CalendarWidget.ids(app))months.add(CalendarWidgetState.month(app,id));
+                    for(String selected:months){
+                        try{CouponDailyReader.refresh(app,selected);}
+                        catch(Exception unavailable){/* Keep the monthly reader and last verified snapshot independent. */}
+                    }
+                }catch(RuntimeException ignored){/* Daily refresh must not block completion. */}
+            } finally { complete(app); }
         }); } catch(RuntimeException unavailable) {
             try { RevenueStore.saveFailure(app,"SCHEDULE"); }
             finally { complete(app); }
@@ -53,8 +59,8 @@ final class RevenueUpdate {
     }
     private static void redraw(Context app){
         // A launcher/RemoteViews failure must not block the reader or its callbacks.
-        try { RevenueWidget.renderAll(app); } catch(RuntimeException ignored) { }
-        try { CalendarWidget.renderAll(app); } catch(RuntimeException ignored) { }
+        try { RevenueWidget.renderAll(app); } catch(RuntimeException failed) { RenderStatus.recordFailure(app,"更新後の再描画",failed); }
+        try { CalendarWidget.renderAll(app); } catch(RuntimeException failed) { RenderStatus.recordFailure(app,"更新後の再描画",failed); }
     }
     private static void complete(Context app){
         List<Runnable> completed;

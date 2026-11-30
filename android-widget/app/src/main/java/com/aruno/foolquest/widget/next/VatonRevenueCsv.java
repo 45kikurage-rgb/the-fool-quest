@@ -133,6 +133,12 @@ final class VatonRevenueCsv {
             if(typeIndex>=0&&!"チャージ".equals(type)&&!"交換".equals(type))
                 throw new IllegalArgumentException("CSVの種別が不正です（"+(i+1)+"行目）");
             if("交換".equals(type)&&raw.isEmpty())raw="0";
+            // Sign premise (item 2-7): a dated CSV must not contain negative
+            // charge points. This rests on the vaton export contract that
+            // charge points are never negative; only the legacy undated
+            // format accepts a sign, and its amounts are summed by absolute
+            // value below. If vaton ever emits negative charge points, the
+            // dated path keeps rejecting the file (the safe direction).
             String sign=dateIndex<0?"-?":"";
             if(!raw.matches(sign+"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)"))
                 throw new IllegalArgumentException("チャージ金額が不正です（"+(i+1)+"行目）");

@@ -1,3 +1,5 @@
+> **位置づけ（code51で明示）**：このファイルは検証の履歴記録です。現行の手順・仕様の正は README.md の最新版セクションと SIGNING_UPDATE_CURRENT.md であり、ここに記録された古い版の手順・数値を現行版へ適用しないこと。
+
 ## v0.1.13 / code14 vertical boundary restoration — 2026-10-12
 
 - Restore only the bracket-shaped progress boundary to the original white vertical line. Preserve 2dp stroke width and 2dp vertical overhang, restored gauge width, 34dp lap-label reservation and lap-label height, tick strokes without intermediate percentage text. Revenue/settings/cache/API/DB remain unchanged.

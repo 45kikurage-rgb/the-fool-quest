@@ -21,6 +21,11 @@ final class CouponDailyReader {
     private static final String TOKEN = "myBestCouponDailyCredentialV1";
     private static final String SNAPSHOTS = "couponRevenueDailyV2";
     private static final String STATUS = "couponDailyFetchStatusV1";
+    /** Earliest month the daily reader serves (item 2-6). From the spec
+     * decision recorded in the README: from 2026-10 on, only the new
+     * per-product monthly revenue is reflected; the former winning-site
+     * revenue is never merged in. */
+    static final String EARLIEST_MONTH = "2026-10";
     private static final String API = "https://aruno-consolidated-ledger-api.45kikurage.workers.dev/api/v1/revenue/daily?month=";
 
     private static SecretKey key(boolean create) throws Exception {
@@ -127,7 +132,7 @@ final class CouponDailyReader {
     }
 
     static void refresh(Context c, String month) throws Exception {
-        if (!RevenueMath.validMonth(month) || month.compareTo("2026-10") < 0 ||
+        if (!RevenueMath.validMonth(month) || month.compareTo(EARLIEST_MONTH) < 0 ||
                 month.compareTo(RevenueMath.month(System.currentTimeMillis())) > 0) return;
         SharedPreferences p = RevenueStore.prefs(c);
         String credential = p.getString(TOKEN,"");

@@ -16,6 +16,7 @@ final class CalendarRevenueData {
         final boolean[] totalKnown=new boolean[3];
         final long[][] losses=new long[32][2]; // TikTok Lite, Coupon
         final long[] dailyLosses=new long[32];
+        int excludedLossRows; // malformed loss rows skipped by the projection (2-2)
         boolean tiktokDaily;
         Month(){for(long[] row:days)Arrays.fill(row,-1L);}
     }
@@ -75,23 +76,25 @@ final class CalendarRevenueData {
             JSONArray losses=state.optJSONArray("losses");
             if(state.has("losses")&&losses==null)throw new IllegalArgumentException("Invalid losses");
             if(losses!=null)for(int i=0;i<losses.length();i++){
-                JSONObject row=losses.getJSONObject(i);
-                String date=row.getString("date");
-                if(!date.startsWith(selected+"-")||date.length()!=10)continue;
-                int day=Integer.parseInt(date.substring(8));
-                if(day<1||day>daysInMonth(selected))throw new IllegalArgumentException("Loss date");
-                long amount=row.getLong("amount");
-                if(amount<=0)throw new IllegalArgumentException("Loss amount");
-                String category=row.getString("category");
+                // Item 2-2: isolate malformed rows one by one. Previously a
+                // single bad row threw and the whole month rendered unknown.
+                JSONObject row=losses.optJSONObject(i);
+                String date=row==null?"":row.optString("date","");
+                long amount=row==null?-1:row.optLong("amount",-1);
+                String category=row==null?"":row.optString("category","");
                 int column="tiktok".equals(category)?0:"coupon".equals(category)?1:-1;
-                if(column<0)throw new IllegalArgumentException("Loss category");
-                result.losses[day][column]=sum(result.losses[day][column],amount);
-                result.dailyLosses[day]=sum(result.dailyLosses[day],amount);
-                if(result.losses[day][column]<0||result.dailyLosses[day]<0)
-                    throw new IllegalArgumentException("Loss overflow");
-                if(column==0)tikTokLoss=sum(tikTokLoss,amount);
-                else couponLoss=sum(couponLoss,amount);
-                if(tikTokLoss<0||couponLoss<0)throw new IllegalArgumentException("Loss overflow");
+                if(row==null||date.length()!=10||amount<=0||column<0){result.excludedLossRows++;continue;}
+                if(!date.startsWith(selected+"-"))continue;
+                int day;
+                try{day=Integer.parseInt(date.substring(8));}catch(Exception bad){result.excludedLossRows++;continue;}
+                if(day<1||day>daysInMonth(selected)){result.excludedLossRows++;continue;}
+                long newCell=sum(result.losses[day][column],amount);
+                long newDaily=sum(result.dailyLosses[day],amount);
+                long newTotal=sum(column==0?tikTokLoss:couponLoss,amount);
+                if(newCell<0||newDaily<0||newTotal<0){result.excludedLossRows++;continue;}
+                result.losses[day][column]=newCell;
+                result.dailyLosses[day]=newDaily;
+                if(column==0)tikTokLoss=newTotal;else couponLoss=newTotal;
             }
             // The legacy site snapshot writes a monthly value to the existing widget cache.
             // It is a monthly fallback only: no daily breakdown may be inferred from it.

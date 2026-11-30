@@ -15,7 +15,16 @@ import android.util.TypedValue;
 import java.util.Arrays;
 import android.widget.RemoteViews;
 
-/** Calendar presentation shared by standalone and combined widgets. */
+/** Calendar presentation shared by standalone and combined widgets.
+ *
+ * FROZEN code41 renderer (item 7-5). Reason it exists: the instrumentation
+ * checks render the same fixture through this copy and through the current
+ * CalendarWidget and compare the geometry, catching layout regressions
+ * against the last device-verified calendar (code41). End condition:
+ * delete this class and its comparisons when the calendar layout is next
+ * intentionally redesigned AND that design is verified on a physical
+ * device. Never update it to match newer production code; a baseline that
+ * follows the implementation compares nothing. */
 final class Code41CalendarReference extends AppWidgetProvider {
     static final String FORECAST="com.aruno.foolquest.widget.next.CALENDAR_FORECAST";
     static final String CYCLE="com.aruno.foolquest.widget.next.CALENDAR_CYCLE";

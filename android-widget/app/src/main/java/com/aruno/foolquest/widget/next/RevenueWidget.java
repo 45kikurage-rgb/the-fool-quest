@@ -32,7 +32,12 @@ public final class RevenueWidget extends AppWidgetProvider {
         }
         AppWidgetManager manager=AppWidgetManager.getInstance(c);
         RevenueStore.Data d=RevenueStore.read(c);DisplaySettings s=DisplaySettings.load(RevenueStore.prefs(c));
-        for(int id:ids(c))render(c,manager,id,d,s);
+        boolean failed=false;
+        for(int id:ids(c)){
+            try{render(c,manager,id,d,s);}
+            catch(RuntimeException e){failed=true;RenderStatus.recordFailure(c,"ゲージ",e);}
+        }
+        if(!failed)RenderStatus.recordSuccess(c,"ゲージ");
         DailyTargetReceiver.schedule(c);
     }
     static int[] previewSize(Context c,Bundle o){
