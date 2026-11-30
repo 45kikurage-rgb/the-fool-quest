@@ -10,7 +10,10 @@ concurrency:
   group: android-revenue-widget
   cancel-in-progress: true
 jobs:
-  native-android17:
+  # Item 6-1: split the former single job so the fast checks and the
+  # emulator run can start, fail and be re-run independently. All local
+  # checks live in scripts/test.sh (item 6-2); this job only wires the SDK.
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -24,30 +27,50 @@ jobs:
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
           sudo rm -rf -- /usr/share/dotnet /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/cmake
-      - name: SDK and local checks
-        run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-          bash android-widget/scripts/test.sh
-      - name: Build isolated CI test packages
+      - name: SDK and all local checks (scripts/test.sh)
         env:
           SIGNING_STORE_PASSWORD: ci-test-only
         run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
           export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           export SIGNING_STORE="$RUNNER_TEMP/widget-ci.jks"
           keytool -genkeypair -keystore "$SIGNING_STORE" -storepass:env SIGNING_STORE_PASSWORD -keypass:env SIGNING_STORE_PASSWORD -alias foolquestwidget -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=CI TEST ONLY'
-          bash android-widget/scripts/build.sh
-          bash android-widget/scripts/build-android-tests.sh
-          cd android-widget
-          mkdir -p build/deps
-          curl -fsSL https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o build/deps/json.jar
-          echo '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  build/deps/json.jar' | sha256sum -c
-          javac --release 8 -encoding UTF-8 -classpath "build/classes:build/deps/json.jar:$ANDROID_JAR" -d build/test tests/BackupFormatTest.java
-          java -cp "build/test:build/classes:build/deps/json.jar:$ANDROID_JAR" com.aruno.foolquest.widget.next.BackupFormatTest
-          python3 scripts/test-backup-failure.py build/deps/json.jar
-          python3 scripts/test-widget-render-order.py
-          python3 scripts/test-revenue-ownership.py build/deps/json.jar
-          python3 scripts/test-update-failure.py build/deps/json.jar
+          bash android-widget/scripts/test.sh
+      - name: Read version from the manifest (item 6-3)
+        run: |
+          echo "VERSION_NAME=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android-widget/app/src/main/AndroidManifest.xml | head -n 1)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ env.VERSION_NAME }}-unsigned
+          path: android-widget/build/out/aligned.apk
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result-test-apks
+          path: |
+            android-widget/build/out/fool-quest-widget-*.apk
+            android-widget/build/android-test/widget-tests.apk
+          retention-days: 14
+  native-android17:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '17'}
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools, log-accepted-android-sdk-licenses: false}
+      - name: Free unused components only on a disposable hosted runner
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo rm -rf -- /usr/share/dotnet /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/cmake
+      - uses: actions/download-artifact@v4
+        with:
+          name: result-test-apks
+          path: android-widget/build
       - name: Android17 native rendering, forecast taps, backup and reboot
         run: |
           set -euo pipefail
@@ -86,7 +109,7 @@ jobs:
           timeout 10 adb shell settings put global window_animation_scale 0
           timeout 10 adb shell settings put global transition_animation_scale 0
           timeout 10 adb shell settings put global animator_duration_scale 0
-          timeout 90 adb install android-widget/build/out/fool-quest-widget-0.1.16.apk
+          timeout 90 adb install android-widget/build/out/fool-quest-widget-*.apk
           timeout 90 adb install android-widget/build/android-test/widget-tests.apk
           timeout 10 adb shell wm size 1080x1920
           timeout 10 adb shell wm density 480
@@ -130,14 +153,8 @@ jobs:
           timeout 180 adb shell am instrument -w -e mode reboot com.aruno.foolquest.widget.next.test/com.aruno.foolquest.widget.next.BackupInstrumentation | tee "$OUT/reboot.txt"
           grep -q 'PASS .* backup Android checks' "$OUT/reboot.txt"
       - uses: actions/upload-artifact@v4
-        with:
-          name: result-code42-unsigned
-          path: android-widget/build/out/aligned.apk
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: result-calendar-android17-results
           path: android-widget/build/backup-results/
           retention-days: 14
-
