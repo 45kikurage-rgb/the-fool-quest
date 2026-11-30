@@ -78,7 +78,7 @@ public final class ManagementActivity extends Activity {
     }
     private void alert(String title,String message){
         if(isFinishing())return;
-        new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).setNeutralButton("バックアップ・復旧",(d,w)->startActivity(new Intent(this,BackupActivity.class))).show();
+        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).setNeutralButton("バックアップ・復旧",(d,w)->startActivity(new Intent(this,BackupActivity.class))).show());
     }
     private void screen(String title) {
         showingHome=false;
@@ -90,11 +90,11 @@ public final class ManagementActivity extends Activity {
     }
     private TextView text(String value,int size) {
         TextView t=new TextView(this);t.setText(value);t.setTextColor(foreground);
-        t.setTextSize(size);t.setPadding(dp(4),dp(10),dp(4),dp(10));return t;
+        t.setTextSize(size);t.setPadding(dp(4),dp(10),dp(4),dp(10));BundledFont.apply(t);return t;
     }
     private void info(String value){TextView t=text(value,13);t.setTextColor(0xffbbbbbb);content.addView(t);}
     private Button action(String name,Task task) {
-        Button button=new Button(this);button.setAllCaps(false);button.setText(name);
+        Button button=new Button(this);button.setAllCaps(false);button.setText(name);BundledFont.apply(button);
         button.setOnClickListener(v->execute(task));content.addView(button,new LinearLayout.LayoutParams(-1,-2));return button;
     }
     private void heading(String value) {
@@ -117,10 +117,10 @@ public final class ManagementActivity extends Activity {
         key.setTypeface(getResources().getFont(R.font.aru_widget_rounded));
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(20),0,dp(20),0);
-        Button help=new Button(this);help.setText("専用キーの確認ページを開く");help.setAllCaps(false);
+        Button help=new Button(this);help.setText("専用キーの確認ページを開く");help.setAllCaps(false);BundledFont.apply(help);
         help.setOnClickListener(v->openUrl("https://aruno-consolidated-ledger-api.45kikurage.workers.dev/api/v1/admin/mybest-reader-key"));
         form.addView(help);form.addView(key);
-        new AlertDialog.Builder(this).setTitle("クーポン日別の接続設定")
+        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("クーポン日別の接続設定")
             .setMessage("通常のパスワードではなく、日別収益の読取専用キーを入力します。確認ページで管理者認証後に表示されるキーをコピーし、ここへ貼り付けて保存してください。")
             .setView(form).setNegativeButton("戻る",null)
             .setNeutralButton("接続解除",(d,w)->execute(()->{
@@ -132,7 +132,7 @@ public final class ManagementActivity extends Activity {
                 CouponDailyReader.setToken(this,token);
                 RevenueJob.requestRefresh(this);
                 showHome();
-            })).show();
+            })).show());
     }
     private void showHome() throws Exception {
         screen(getString(R.string.app_name));showingHome=true;
@@ -156,6 +156,10 @@ public final class ManagementActivity extends Activity {
         if(tiktok<0)info("TikTokは未登録です。CSVまたはサイトの旧データを取り込んでください。");
         info("ウィジェットは同じ端末内の収益・目標を表示します。Couponは中央管理台帳の読取専用です。");
         info(CouponDailyReader.status(this,month));
+        int excludedLosses=RevenueManager.lossExcludedCount(model.losses());
+        if(excludedLosses>0)info("読み取れなかった損失データが"+excludedLosses+"件あります。表示から除外しています。");
+        String renderFailure=RenderStatus.latest(this);
+        if(!renderFailure.isEmpty())info(renderFailure);
         action("えらべるPayのポイント履歴をChromeで開く",
             ()->openUrl("https://wallet.vaton.jp/point/point_logs"));
         action("CSVを取り込む",()->pick("text/*",OPEN_CSV));
@@ -251,7 +255,7 @@ public final class ManagementActivity extends Activity {
                     String month=parsed.datesComplete ? parsed.datesMonth : model.month();
                     long old=model.csvBase(month);
                     EditText acquired=new EditText(this);
-                    acquired.setSingleLine(true);
+                    acquired.setSingleLine(true);BundledFont.apply(acquired);
                     acquired.setHint("取得日（任意） yyyy-MM-dd");
                     String candidate=csvAcquisitionDate(uri,parsed);
                     if(!candidate.isEmpty())acquired.setText(candidate);
@@ -267,20 +271,20 @@ public final class ManagementActivity extends Activity {
                             model.setCsv(month,parsed,file,acquired.getText().toString().trim());showHome();
                         }));
                     if(parsed.datesComplete)confirm.setView(acquired);
-                    confirm.show();
+                    BundledFont.applyDialog(confirm.show());
                 } else if(request==OPEN_MIGRATION) {
                     String json=decodeUtf8(input);
                     JSONObject payload=new JSONObject(json);
                     RevenueManager.validate(payload);
                     int n=payload.getJSONObject("months").length(),m=payload.getJSONArray("manual").length();
-                    new AlertDialog.Builder(this).setTitle("旧サイトの履歴を移行")
+                    BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("旧サイトの履歴を移行")
                         .setMessage("対象：月別"+n+"件／手動追加"+m+"件\n\nアプリ内の既存履歴・目標を移行ファイルの内容で置き換えます。既存アプリデータを残す場合、先にJSONバックアップしてください。Couponの当月値は中央管理台帳から取得します。")
                         .setNegativeButton("キャンセル",null)
                         .setPositiveButton("移行する",(d,w)->execute(()->{
                             BackupCoordinator.get(this).capture("safety",true);
                             model.replaceFromJson(json);showHome();
                             alert("移行完了","収益・目標・過去の履歴を取り込みました。実際の金額と照合してください。");
-                        })).show();
+                        })).show());
                 }
             }
         });
@@ -305,7 +309,7 @@ public final class ManagementActivity extends Activity {
     }
     private EditText field(String initial,boolean number){
         EditText input=new EditText(this);input.setSingleLine(true);input.setText(initial);
-        input.setTextColor(0xff222222);
+        input.setTextColor(0xff222222);BundledFont.apply(input);
         if(number)input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         return input;
     }
@@ -313,44 +317,44 @@ public final class ManagementActivity extends Activity {
         LinearLayout group=new LinearLayout(this);group.setOrientation(LinearLayout.VERTICAL);
         group.setPadding(dp(16),dp(12),dp(16),dp(8));
         for(int i=0;i<inputs.length;i++){
-            TextView label=new TextView(this);label.setText(labels[i]);label.setTextColor(0xff333333);
+            TextView label=new TextView(this);label.setText(labels[i]);label.setTextColor(0xff333333);BundledFont.apply(label);
             group.addView(label);group.addView(inputs[i]);
         }
         return group;
     }
     private void showManualAdd() throws Exception {
         EditText date=field(today(),false),value=field("",true);
-        new AlertDialog.Builder(this).setTitle("TikTok収益の手動追加")
+        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("TikTok収益の手動追加")
             .setView(form(new String[]{"日付（yyyy-MM-dd）","追加金額（円）"},new EditText[]{date,value}))
             .setNegativeButton("やめる",null)
             .setPositiveButton("追加",(d,w)->execute(()->{
                 model.addManual(date.getText().toString(),RevenueManager.parseAmount(value.getText().toString(),true));
                 showHome();
-            })).show();
+            })).show());
     }
     private void showLossAdd(String category) throws Exception {
         RevenueManager.requireCategory(category);
         EditText date=field(today(),false),value=field("",true);
-        new AlertDialog.Builder(this).setTitle(lossLabel(category)+"の損失を手動追加")
+        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle(lossLabel(category)+"の損失を手動追加")
             .setView(form(new String[]{"損失日（yyyy-MM-dd）","損失金額（円）"},new EditText[]{date,value}))
             .setNegativeButton("やめる",null)
             .setPositiveButton("損失を登録",(d,w)->execute(()->{
                 model.addLoss(date.getText().toString(),category,
                     RevenueManager.parseAmount(value.getText().toString(),true));
                 showHome();
-            })).show();
+            })).show());
     }
     private void showGoals() throws Exception {
         EditText t=field(String.valueOf(model.goal("tiktok")),true);
         EditText c=field(String.valueOf(model.goal("coupon")),true);
-        new AlertDialog.Builder(this).setTitle("月間目標設定")
+        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("月間目標設定")
             .setView(form(new String[]{"TikTok（円）","Coupon（円）"},new EditText[]{t,c}))
             .setNegativeButton("キャンセル",null)
             .setPositiveButton("保存",(d,w)->execute(()->{
                 model.setGoals(RevenueManager.parseAmount(t.getText().toString(),true),
                     RevenueManager.parseAmount(c.getText().toString(),true));
                 showHome();
-            })).show();
+            })).show());
     }
     private String tableAmount(long yen) {
         return yen==RevenueMath.UNKNOWN?"—":
@@ -363,7 +367,9 @@ public final class ManagementActivity extends Activity {
         cell.setSingleLine(true);
         cell.setGravity((position==0?Gravity.START:Gravity.END)|Gravity.CENTER_VERTICAL);
         cell.setPadding(dp(position==0?4:2),dp(3),dp(position==0?1:3),dp(3));
-        if(header||strong)cell.setTypeface(getResources().getFont(R.font.aru_widget_rounded));
+        // Every cell uses the bundled font, not only header/total rows
+        // (user font policy 2026-11-30).
+        BundledFont.apply(cell);
         cell.setAutoSizeTextTypeUniformWithConfiguration(9,header?12:13,1,TypedValue.COMPLEX_UNIT_SP);
         android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();
         border.setColor(0xff090909);
@@ -407,8 +413,15 @@ public final class ManagementActivity extends Activity {
         long allTikTok=0,allCoupon=0;
         java.util.Map<String,long[]> years=new java.util.LinkedHashMap<>();
         java.util.Map<String,long[]> monthValues=new java.util.LinkedHashMap<>();
+        // Aggregate the manual and loss rows once, not once per month (2-3).
+        java.util.Map<String,Long> manualTotals=model.manualTotals();
+        java.util.Map<String,long[]> lossTotals=model.lossTotalsByMonth();
         for(String month:months){
-            long t=model.netTikTok(month),c=model.netCoupon(month);
+            long csv=model.csvBase(month);
+            long gross=csv<0?-1:RevenueManager.plus(csv,manualTotals.getOrDefault(month,0L));
+            long[] monthLosses=lossTotals.get(month);
+            long t=RevenueMath.net(gross,monthLosses==null?0:monthLosses[0]);
+            long c=RevenueMath.net(model.coupon(month),monthLosses==null?0:monthLosses[1]);
             monthValues.put(month,new long[]{t,c});
             String year=month.substring(0,4);
             long[] totals=years.get(year);
@@ -482,21 +495,21 @@ public final class ManagementActivity extends Activity {
         String category=entry.getString("category");
         EditText date=field(entry.getString("date"),false);
         EditText value=field(String.valueOf(entry.getLong("amount")),true);
-        new AlertDialog.Builder(this).setTitle(lossLabel(category)+"の損失を編集")
+        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle(lossLabel(category)+"の損失を編集")
             .setView(form(new String[]{"損失日（yyyy-MM-dd）","損失金額（円）"},new EditText[]{date,value}))
-            .setNeutralButton("削除",(d,w)->new AlertDialog.Builder(this)
+            .setNeutralButton("削除",(d,w)->{BundledFont.applyDialog(new AlertDialog.Builder(this)
                 .setTitle("損失履歴を削除しますか？")
                 .setMessage("この損失記録だけを削除します。元の収益は変更しません。")
                 .setNegativeButton("キャンセル",null)
                 .setPositiveButton("削除",(x,y)->execute(()->{
                     model.deleteLoss(id);showMonthDetails(month);
-                })).show())
+                })).show());})
             .setNegativeButton("戻る",null)
             .setPositiveButton("変更を保存",(d,w)->execute(()->{
                 model.updateLoss(id,date.getText().toString(),category,
                     RevenueManager.parseAmount(value.getText().toString(),true));
                 showMonthDetails(month);
-            })).show();
+            })).show());
     }
     private void showEditManual(String id,String month) throws Exception {
         JSONObject entry=null;
@@ -505,17 +518,17 @@ public final class ManagementActivity extends Activity {
         if(entry==null){showHistory();return;}
         EditText date=field(entry.getString("date"),false);
         EditText value=field(String.valueOf(entry.getLong("amount")),true);
-        new AlertDialog.Builder(this).setTitle("手動追加を編集")
+        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("手動追加を編集")
             .setView(form(new String[]{"日付（yyyy-MM-dd）","金額（円）"},new EditText[]{date,value}))
-            .setNeutralButton("削除",(d,w)->new AlertDialog.Builder(this).setTitle("履歴を削除しますか？")
+            .setNeutralButton("削除",(d,w)->{BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("履歴を削除しますか？")
                 .setMessage("この手動追加だけを削除します。")
                 .setNegativeButton("キャンセル",null).setPositiveButton("削除",(x,y)->execute(()->{
                     model.deleteManual(id);showMonthDetails(month);
-                })).show())
+                })).show());})
             .setNegativeButton("戻る",null)
             .setPositiveButton("変更を保存",(d,w)->execute(()->{
                 model.updateManual(id,date.getText().toString(),RevenueManager.parseAmount(value.getText().toString(),true));
                 showMonthDetails(month);
-            })).show();
+            })).show());
     }
 }

@@ -49,6 +49,11 @@ public class VatonRevenueCsvTest {
         check(sjis.days.equals(utf.days)&&sjis.total==utf.total,"MS932 equivalence");
         VatonRevenueCsv.CsvResult legacy=VatonRevenueCsv.parseCsv("ID,チャージポイント\nA,\"1,000\"\nB,-200\n");
         check(!legacy.datesComplete&&legacy.total==1200,"legacy undated month-only behavior");
+        // Item 2-7 premise, stated as a test: charge points are never
+        // negative in the vaton export, so a dated CSV rejects a negative
+        // charge point outright, while the legacy undated format above sums
+        // the same -200 by absolute value.
+        reject(HEADER+"2026/11/01,チャージ,,,0,0,-200\n");
         for(String amount:new String[]{"broken","","-1","1.5","1\"0\"","\"1,23\"","9007199254740992"}){
             reject(HEADER+"2026/11/01,チャージ,,,0,0,"+amount+"\n");
         }

@@ -38,6 +38,7 @@ return e;});});});}
 }''',
 'android/net/ConnectivityManager.java': '''package android.net;public class ConnectivityManager {public Object getActiveNetwork(){return new Object();}}''',
 'android/util/Base64.java': '''package android.util;public class Base64 {public static final int NO_WRAP=0;public static String encodeToString(byte[] b,int f){return java.util.Base64.getEncoder().encodeToString(b);}public static byte[] decode(String s,int f){return java.util.Base64.getDecoder().decode(s);}}''',
+'android/util/Log.java': '''package android.util;public class Log {public static int e(String t,String m,Throwable x){return 0;}}''',
 'android/security/keystore/KeyProperties.java': '''package android.security.keystore;public class KeyProperties {public static final String KEY_ALGORITHM_AES="AES",BLOCK_MODE_GCM="GCM",ENCRYPTION_PADDING_NONE="NoPadding";public static final int PURPOSE_ENCRYPT=1,PURPOSE_DECRYPT=2;}''',
 'android/security/keystore/KeyGenParameterSpec.java': '''package android.security.keystore;public class KeyGenParameterSpec implements java.security.spec.AlgorithmParameterSpec {public static class Builder {public Builder(String n,int p){}public Builder setBlockModes(String...v){return this;}public Builder setEncryptionPaddings(String...v){return this;}public KeyGenParameterSpec build(){return new KeyGenParameterSpec();}}}''',
 'com/aruno/foolquest/widget/next/Doubles.java': '''package com.aruno.foolquest.widget.next;
@@ -85,7 +86,7 @@ with tempfile.TemporaryDirectory(prefix='aruno-update-failure-') as directory:
         target = root / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding='utf-8')
-    for name in ['RevenueUpdate.java', 'CouponDailyReader.java', 'RevenueFailure.java', 'RevenueMath.java', 'CalendarDateMath.java']:
+    for name in ['RevenueUpdate.java', 'CouponDailyReader.java', 'RevenueFailure.java', 'RevenueMath.java', 'CalendarDateMath.java', 'RenderStatus.java']:
         shutil.copyfile(source / name, root / 'com/aruno/foolquest/widget/next' / name)
     javac = os.environ.get('WIDGET_JAVAC', 'javac')
     java = os.environ.get('WIDGET_JAVA', 'java')

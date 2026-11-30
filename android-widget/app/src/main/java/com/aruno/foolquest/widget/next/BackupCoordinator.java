@@ -77,7 +77,7 @@ final class BackupCoordinator {
     /** Caller holds LOCK. Write-ahead record exists before touching normal data. */
     boolean commit(Map<String,Object> before,Map<String,Object> after)throws Exception {
         Map<String,Object> old=BackupFormat.select(before),next=BackupFormat.select(after);
-        if(old.equals(next))return BackupPreferences.replace(raw,after);
+        if(old.equals(next)||lightOnly(old,next))return BackupPreferences.replace(raw,after);
         recoverTransaction(before);
         BackupFormat.encode(next);
         if(old.containsKey("nativeRevenueV1")&&!next.containsKey("nativeRevenueV1"))throw new IOException("収益履歴の初期化を防止しました。復旧画面を確認してください");
@@ -96,6 +96,19 @@ final class BackupCoordinator {
             daily(after);pruneLocal();
         }catch(Exception e){failure(e);/* durable write-ahead record remains for startup recovery */}
         retry();return true;
+    }
+    /** True when every differing allowlisted key is display state (2-1).
+     * Heavy keys are unchanged by construction, so the transaction's guards
+     * (history-erasure and empty-replacement prevention) cannot be bypassed
+     * through this path. */
+    private static boolean lightOnly(Map<String,Object> old,Map<String,Object> next){
+        Set<String> keys=new HashSet<>(old.keySet());keys.addAll(next.keySet());
+        for(String k:keys){
+            if(BackupFormat.lightKey(k))continue;
+            Object a=old.get(k),b=next.get(k);
+            if(a==null?b!=null:!a.equals(b))return false;
+        }
+        return true;
     }
     void capture(String kind,boolean force)throws Exception {
         synchronized(LOCK){

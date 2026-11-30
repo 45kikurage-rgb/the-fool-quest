@@ -16,16 +16,16 @@ public final class BackupActivity extends Activity {
     private BackupCoordinator backups;private LinearLayout layout;private TextView status;
     private interface Task{void run()throws Exception;}
     @Override public void onCreate(Bundle b){super.onCreate(b);backups=BackupCoordinator.get(this);home();}
-    private void text(String s){TextView t=new TextView(this);t.setText(s);t.setTextSize(15);t.setPadding(8,12,8,12);layout.addView(t);}
-    private void button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setOnClickListener(v->r.run());layout.addView(b);}
-    private void alert(String title,String message){if(!isFinishing())new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show();}
+    private void text(String s){TextView t=new TextView(this);t.setText(s);t.setTextSize(15);t.setPadding(8,12,8,12);BundledFont.apply(t);layout.addView(t);}
+    private void button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);BundledFont.apply(b);b.setOnClickListener(v->r.run());layout.addView(b);}
+    private void alert(String title,String message){if(!isFinishing())BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show());}
     private void work(Task task,Runnable done){
         status.setText("確認・保存中…");
         backups.worker.execute(()->{try{task.run();runOnUiThread(()->{if(!isFinishing()){home();if(done!=null)done.run();}});}catch(Exception e){backups.failure(e);runOnUiThread(()->{if(!isFinishing()){home();alert("バックアップを確認してください",e.getMessage()==null?"保存先またはファイルを確認してください":e.getMessage());}});}});
     }
     private void home(){
         ScrollView scroll=new ScrollView(this);layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(24,32,24,32);scroll.addView(layout);setContentView(scroll);
-        text("自動バックアップ・復旧");status=new TextView(this);status.setText(backups.status());layout.addView(status);
+        text("自動バックアップ・復旧");status=new TextView(this);status.setText(backups.status());BundledFont.apply(status);layout.addView(status);
         text("端末内のDocuments等に「Aruno-Result」専用フォルダーを作成して選んでください。初回以降は変更確定時に自動保存します。通常10世代＋日別10日分＋更新・復旧前10世代を別々に保持します。");
         button("保存先を選択・権限を再設定",()->{
             Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
@@ -53,8 +53,8 @@ public final class BackupActivity extends Activity {
                 final int bad=corrupt;runOnUiThread(()->{
                     if(isFinishing())return;home();
                     if(labels.isEmpty()){alert("保存済みバックアップ", "正常なバックアップは見つかりませんでした。破損・未対応："+bad+"件");return;}
-                    new AlertDialog.Builder(this).setTitle("復旧対象を選択（正常 "+labels.size()+"／破損・未対応 "+bad+"）")
-                        .setItems(labels.toArray(new String[0]),(d,w)->preview(copies.get(w))).setNegativeButton("戻る",null).show();
+                    BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("復旧対象を選択（正常 "+labels.size()+"／破損・未対応 "+bad+"）")
+                        .setItems(labels.toArray(new String[0]),(d,w)->preview(copies.get(w))).setNegativeButton("戻る",null).show());
                 });
             }catch(Exception e){backups.failure(e);runOnUiThread(()->{home();alert("一覧を取得できません", "保存先の権限を確認してください。JSONを直接選択する方法でも復旧できます。");});}
         });
@@ -72,8 +72,8 @@ public final class BackupActivity extends Activity {
             }
             String message=BackupFormat.summary(b)+"\n\n現在の収益・手動追加・損失・目標・表示設定を置き換えます。確認後に変更があった場合は復旧を中止します。\n復旧前の現状を独立フォルダーへ保全できた場合だけ適用します。\nCouponの現在の取得済みキャッシュと認証設定は維持し、サーバーは変更しません。";
             if(damaged)message+="\n\n現在データに破損・未対応の値があります。認証情報を除く現状を専用の隔離ファイルへ保存・照合してから復旧します。壊れたCouponキャッシュは隔離保存し、復旧元の正常な値を使用します。隔離ファイルは通常の復旧対象には含めません。";
-            new AlertDialog.Builder(this).setTitle("復旧内容の確認").setMessage(message).setNegativeButton("キャンセル",null)
-                .setPositiveButton("確認して復旧する",(d,w)->work(()->backups.restore(json,expected),()->alert("復旧完了","復旧後の金額・目標・表示設定を確認してください。ウィジェットへ再描画を送信しました。"))).show();
+            BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("復旧内容の確認").setMessage(message).setNegativeButton("キャンセル",null)
+                .setPositiveButton("確認して復旧する",(d,w)->work(()->backups.restore(json,expected),()->alert("復旧完了","復旧後の金額・目標・表示設定を確認してください。ウィジェットへ再描画を送信しました。"))).show());
         }catch(Exception e){alert("復旧できません",e.getMessage()==null?"破損・未対応のファイルです。現在のデータは変更しません。":e.getMessage());}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);

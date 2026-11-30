@@ -2,6 +2,13 @@
 
 Both successor binaries are v0.1.13/code14 with the same signing identity.
 Never uninstall either app. The legacy v0.1.12 app remains untouched.
+
+FROZEN test (item 7-5). Reason it exists: it pins the published v0.1.13
+bracket-to-vertical upgrade pair, the oldest upgrade path the release
+process still guarantees. End condition: retire this script together with
+.github/workflows/widget-release-upgrade.yml when the v0.1.13 pair leaves
+the published releases; do not retarget it at newer APK pairs (newer pairs
+get their own upgrade tests under release-tests/).
 """
 import datetime
 import hashlib

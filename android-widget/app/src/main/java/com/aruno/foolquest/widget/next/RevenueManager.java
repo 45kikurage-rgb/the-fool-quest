@@ -102,14 +102,64 @@ final class RevenueManager {
             throw new IllegalArgumentException("損失の種類が不正です");
         return category;
     }
+    /** A loss row the display projections can use, or null when malformed. */
+    private static JSONObject validLossRow(JSONArray rows,int i){
+        try{
+            JSONObject row=rows.getJSONObject(i);
+            checkDate(row.getString("date"));
+            requireCategory(row.getString("category"));
+            strictNumber(row.get("amount"),true);
+            return row;
+        }catch(Exception malformed){return null;}
+    }
+    /** Rows the display projections must exclude as unreadable (item 2-2). */
+    static int lossExcludedCount(JSONArray rows){
+        int excluded=0;
+        for(int i=0;rows!=null&&i<rows.length();i++)if(validLossRow(rows,i)==null)excluded++;
+        return excluded;
+    }
     static long lossSum(JSONArray rows,String month,String category) throws Exception {
+        // Display projection (item 2-2): one malformed row no longer fails
+        // the whole month; it is skipped and counted by lossExcludedCount.
+        // Save-time strictness is unchanged: validate() checks every row
+        // and rejects the entire state when any row is malformed.
         long total=0;
         for(int i=0;rows!=null&&i<rows.length();i++){
-            JSONObject row=rows.getJSONObject(i);
+            JSONObject row=validLossRow(rows,i);
+            if(row==null)continue;
             if(row.getString("date").startsWith(month+"-")&&category.equals(row.getString("category")))
-                total=plus(total,row.getLong("amount"));
+                total=plus(total,strictNumber(row.get("amount"),true));
         }
         return total;
+    }
+    /** One pass over the manual rows: totals per month (item 2-3). */
+    java.util.Map<String,Long> manualTotals() throws Exception {
+        java.util.Map<String,Long> totals=new java.util.HashMap<>();
+        JSONArray rows=manual();
+        for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.getJSONObject(i);
+            String month=row.getString("date").substring(0,7);
+            Long current=totals.get(month);
+            totals.put(month,plus(current==null?0L:current,row.getLong("amount")));
+        }
+        return totals;
+    }
+    /** One pass over the loss rows: {tiktok, coupon} totals per month (2-3). */
+    java.util.Map<String,long[]> lossTotalsByMonth() {
+        java.util.Map<String,long[]> totals=new java.util.HashMap<>();
+        JSONArray rows=losses();
+        for(int i=0;rows!=null&&i<rows.length();i++){
+            JSONObject row=validLossRow(rows,i);
+            if(row==null)continue;
+            try{
+                String month=row.getString("date").substring(0,7);
+                long[] pair=totals.get(month);
+                if(pair==null){pair=new long[2];totals.put(month,pair);}
+                int column="tiktok".equals(row.getString("category"))?0:1;
+                pair[column]=plus(pair[column],strictNumber(row.get("amount"),true));
+            }catch(Exception overflow){/* validated rows cannot overflow; skip defensively */}
+        }
+        return totals;
     }
     long lossTotal(String month,String category) throws Exception {
         requireMonth(month);requireCategory(category);
@@ -501,17 +551,18 @@ final class RevenueManager {
         }
         JSONObject goals=root.getJSONObject("goals");
         plus(strictNumber(goals.get("tiktok"),true),strictNumber(goals.get("coupon"),true));
-        // Ensure totals can be projected without overflow.
+        // Ensure totals can be projected without overflow. Aggregate the
+        // manual rows once instead of rescanning them for every month (2-3).
+        java.util.Map<String,Long> manualByMonth=new java.util.HashMap<>();
+        for(int i=0;i<manual.length();i++) {
+            JSONObject row=manual.getJSONObject(i);
+            String m=row.getString("date").substring(0,7);
+            Long current=manualByMonth.get(m);
+            manualByMonth.put(m,plus(current==null?0L:current,row.getLong("amount")));
+        }
         for(Iterator<String> it=months.keys();it.hasNext();) {
             String m=it.next();long base=months.getJSONObject(m).optLong("csv",-1);
-            if(base>=0) {
-                long total=0;
-                for(int i=0;i<manual.length();i++) {
-                    JSONObject row=manual.getJSONObject(i);
-                    if(row.getString("date").startsWith(m))total=plus(total,row.getLong("amount"));
-                }
-                plus(base,total);
-            }
+            if(base>=0)plus(base,manualByMonth.getOrDefault(m,0L));
         }
     }
 }

@@ -91,6 +91,8 @@ STUBS = {
         class NativeWidgetViews {static class Result {android.widget.RemoteViews views;}
         static Result create(android.content.Context c,RevenueStore.Data d,DisplaySettings s,int w,int h){
         Result r=new Result();r.views=new android.widget.RemoteViews(s.version);return r;}}
+        class RenderStatus {static void recordFailure(android.content.Context c,String w,Throwable t){}
+        static void recordSuccess(android.content.Context c,String w){}}
         """,
     PACKAGE + "RenderOrderRegression.java": """package com.aruno.foolquest.widget.next;
         public class RenderOrderRegression {

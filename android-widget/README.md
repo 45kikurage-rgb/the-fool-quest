@@ -1,5 +1,7 @@
 # Aruno-Result Android
 
+> **正本の指定（code51で明示）**：現行の仕様・手順の正は、本ファイルの最新版セクションと [SIGNING_UPDATE_CURRENT.md](SIGNING_UPDATE_CURRENT.md)（署名・更新手順）。本ファイルの古い版セクションと VERIFICATION.md は履歴記録であり、現行仕様の根拠にはしない。統括方針は aruno-platform-ops の `docs/ARUNO_統括確定方針_CURRENT.md` が最上位。
+
 ## code35 / 0.1.34（2026-11-08）自動バックアップ・復旧
 
 初回に選んだ端末内フォルダーへ、変更確定ごとのJSONを自動保存します。通常10世代、日別10世代、更新・復旧前10世代を独立保持。内容確認と現状の外部保全後に復旧し、現在のCoupon投影を維持しながら欠けた過去月を補完します。認証キーはJSONに含めません。
