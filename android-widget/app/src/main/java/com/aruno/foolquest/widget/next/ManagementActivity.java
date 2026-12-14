@@ -32,7 +32,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 
-/** Offline-capable native revenue management; Coupon stays sourced from Ledger. */
+/** Offline-capable native revenue management; Ledger Coupon stays read-only,
+ * manual Coupon revenue is a separate local addition (code52). */
 public final class ManagementActivity extends Activity {
     private static final int OPEN_CSV=1, OPEN_MIGRATION=2, SAVE_BACKUP=3;
     static final String EXTRA_WIDGET_TAP="com.aruno.foolquest.widget.next.OPEN_REVENUE";
@@ -100,15 +101,75 @@ public final class ManagementActivity extends Activity {
     private void heading(String value) {
         TextView t=text(value,18);t.setTextColor(0xffcaff40);content.addView(t);
     }
+    private void section(String value) {
+        TextView t=text(value,14);t.setTextColor(0xffffd43b);
+        t.setPadding(dp(4),dp(20),dp(4),dp(6));content.addView(t);
+    }
+    static final String[] CSV_ACQUIRE_CHOICES={"自動で取得（ポイント履歴）","Chromeでポイント履歴を開く"};
+    /** Where a balance-fix entry is stored: increase adds revenue, decrease is a loss. */
+    static String balanceFixRoute(String category,boolean increase){
+        RevenueManager.requireCategory(category);
+        if(increase)return "coupon".equals(category)?"couponManual":"manual";
+        return "loss:"+category;
+    }
+    private Button makeButton(String name,Task task,boolean primary){
+        Button button=new Button(this);button.setAllCaps(false);button.setText(name);
+        button.setSingleLine(true);button.setTextSize(15);BundledFont.apply(button);
+        button.setAutoSizeTextTypeUniformWithConfiguration(11,15,1,TypedValue.COMPLEX_UNIT_SP);
+        if(primary){button.setBackgroundColor(0xffffd43b);button.setTextColor(0xff111111);}
+        button.setOnClickListener(v->execute(task));return button;
+    }
+    private LinearLayout twoColumns(){
+        LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
+        content.addView(row,new LinearLayout.LayoutParams(-1,-2));return row;
+    }
+    private LinearLayout columnBox(LinearLayout row,String title,boolean first){
+        LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(10),dp(10),dp(10),dp(10));
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xff161616);bg.setStroke(dp(1),0xff333333);bg.setCornerRadius(dp(12));
+        col.setBackground(bg);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1f);
+        if(first)lp.rightMargin=dp(5);else lp.leftMargin=dp(5);
+        row.addView(col,lp);
+        TextView head=text(title,17);head.setPadding(dp(2),0,dp(2),dp(6));col.addView(head);
+        return col;
+    }
+    /** One fixed-height metric row so Coupon/TikTok rows line up in the same band. */
+    private void metricRow(LinearLayout col,String label,String value,String tag,boolean gold){
+        android.text.SpannableString span=new android.text.SpannableString(label+"\n"+value);
+        span.setSpan(new android.text.style.AbsoluteSizeSpan(12,true),0,label.length(),0);
+        span.setSpan(new android.text.style.ForegroundColorSpan(0xffbbbbbb),0,label.length(),0);
+        span.setSpan(new android.text.style.AbsoluteSizeSpan(16,true),label.length()+1,span.length(),0);
+        if(gold)span.setSpan(new android.text.style.ForegroundColorSpan(0xffffd43b),label.length()+1,span.length(),0);
+        TextView t=new TextView(this);t.setText(span);t.setTextColor(foreground);
+        t.setGravity(Gravity.CENTER_VERTICAL);t.setPadding(dp(2),0,dp(2),0);
+        if(tag!=null)t.setTag(tag);
+        BundledFont.apply(t);
+        col.addView(t,new LinearLayout.LayoutParams(-1,dp(48)));
+    }
+    private Button columnButton(LinearLayout col,String name,Task task,boolean primary){
+        Button button=makeButton(name,task,primary);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(52));
+        lp.topMargin=dp(8);col.addView(button,lp);return button;
+    }
+    private void halfButton(LinearLayout row,String name,Task task,boolean first){
+        Button button=makeButton(name,task,false);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1f);
+        if(first)lp.rightMargin=dp(5);else lp.leftMargin=dp(5);
+        row.addView(button,lp);
+    }
+    private void settingRow(String name,Task task){
+        Button button=makeButton(name+"　›",task,false);
+        button.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
+        button.setBackgroundColor(0xff181818);button.setTextColor(foreground);
+        button.setPadding(dp(14),0,dp(14),0);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(52));
+        lp.topMargin=dp(6);content.addView(button,lp);
+    }
     private String money(long yen){return RevenueMath.money(yen);}
     private String netMoney(long yen){return RevenueMath.moneyNet(yen);}
-    private String lossLabel(String category){return "coupon".equals(category)?"クーポン":"TikTok Lite";}
     private String today(){return RevenueMath.date("yyyy-MM-dd",System.currentTimeMillis());}
-    private void dailyGoal(String tag,String month,long goal,long now){
-        TextView target=text(RevenueMath.dailyTargetLabel(month,goal,now),13);
-        target.setTag(tag);target.setTextColor(0xffffd43b);target.setPadding(dp(4),0,dp(4),dp(8));
-        content.addView(target);
-    }
     private void showCouponDailyConnection(){
         android.widget.EditText key=new android.widget.EditText(this);
         key.setSingleLine(true);
@@ -143,45 +204,87 @@ public final class ManagementActivity extends Activity {
         long total=RevenueMath.netTotal(tNet,cNet);
         long tg=model.goal("tiktok"),cg=model.goal("coupon");
         long now=System.currentTimeMillis();
+        long cTarget=RevenueMath.targetThroughToday(month,cg,now);
+        long tTarget=RevenueMath.targetThroughToday(month,tg,now);
         heading(month+" 収益");
         content.addView(text("Total   "+netMoney(total)+" / "+money(tg+cg),19));
-        dailyGoal("target-total",month,RevenueMath.total(tg,cg),now);
-        content.addView(text("TikTok   "+netMoney(tNet)+" / "+money(tg),16));
-        info("収益 "+money(tiktok)+" − 損失 "+money(tLoss));
-        dailyGoal("target-tiktok",month,tg,now);
-        content.addView(text("Coupon   "+netMoney(cNet)+" / "+money(cg),16));
-        info("収益 "+money(coupon)+" − 損失 "+money(cLoss));
-        dailyGoal("target-coupon",month,cg,now);
+        long gross=(tiktok<0||coupon<0)?-1:tiktok+coupon;
+        info("収益 "+money(gross)+" − 損失 "+money(tLoss+cLoss));
+        TextView totalTarget=text("今日までの目標（"+RevenueMath.date("M/d",now)+"） "
+            +money(cTarget<0||tTarget<0?-1:cTarget+tTarget),13);
+        totalTarget.setTag("target-total");totalTarget.setTextColor(0xffffd43b);
+        totalTarget.setPadding(dp(4),0,dp(4),dp(8));content.addView(totalTarget);
+
+        section("更新");
+        LinearLayout updateRow=twoColumns();
+        LinearLayout couponCol=columnBox(updateRow,"Coupon",true);
+        metricRow(couponCol,"収益",money(coupon),null,false);
+        metricRow(couponCol,"損失",money(cLoss),null,false);
+        metricRow(couponCol,"今日までの目標",money(cTarget),"target-coupon",true);
+        columnButton(couponCol,"データ更新",()->{
+            RevenueUpdate.start(this,()->runOnUiThread(()->execute(this::showHome)));
+            if(status!=null)status.setText("更新中（正常値は維持）");
+        },true);
+        TextView dailyStatus=text(CouponDailyReader.status(this,month)
+            .replace("クーポン日別：","日別：")
+            .replaceAll("（\\d{4}-\\d{2}-\\d{2} (\\d{2}:\\d{2})）"," $1"),12);
+        dailyStatus.setTextColor(0xffbbbbbb);dailyStatus.setGravity(Gravity.CENTER_VERTICAL);
+        dailyStatus.setPadding(dp(2),0,dp(2),0);
+        dailyStatus.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,TypedValue.COMPLEX_UNIT_SP);
+        LinearLayout.LayoutParams dailyLp=new LinearLayout.LayoutParams(-1,dp(52));
+        dailyLp.topMargin=dp(8);couponCol.addView(dailyStatus,dailyLp);
+        LinearLayout tiktokCol=columnBox(updateRow,"TikTok",false);
+        metricRow(tiktokCol,"収益",money(tiktok),null,false);
+        metricRow(tiktokCol,"損失",money(tLoss),null,false);
+        metricRow(tiktokCol,"今日までの目標",money(tTarget),"target-tiktok",true);
+        columnButton(tiktokCol,"CSV取得",this::showCsvAcquire,false);
+        columnButton(tiktokCol,"CSV読込",()->pick("text/*",OPEN_CSV),false);
+        status=text(RevenueUpdate.busy()?"更新中（正常値は維持）":"",13);content.addView(status);
+
+        long couponManual=model.couponManualTotal(month);
+        if(couponManual>0){
+            long ledger=model.couponLedger(month);
+            info("Coupon収益のうち手動追加 "+money(couponManual)
+                +(ledger>=0?"（台帳取得分 "+money(ledger)+"）":"（台帳取得分は未取得）"));
+        }
         if(coupon<0)info("Couponは未取得です。ネットワーク接続後に更新してください。");
+        else if(model.couponLedger(month)<0)
+            info("Couponの台帳取得分は未取得です。手動追加分のみ表示しています。");
         if(tiktok<0)info("TikTokは未登録です。CSVまたはサイトの旧データを取り込んでください。");
-        info("ウィジェットは同じ端末内の収益・目標を表示します。Couponは中央管理台帳の読取専用です。");
-        info(CouponDailyReader.status(this,month));
+        info("ウィジェットは同じ端末内の収益・目標を表示します。Couponの台帳取得分は中央管理台帳の読取専用で、手動追加分は別に加算します。");
         int excludedLosses=RevenueManager.lossExcludedCount(model.losses());
         if(excludedLosses>0)info("読み取れなかった損失データが"+excludedLosses+"件あります。表示から除外しています。");
+        int excludedCouponManual=RevenueManager.couponManualExcludedCount(model.couponManual());
+        if(excludedCouponManual>0)info("読み取れなかったクーポン収益の手動追加データが"+excludedCouponManual+"件あります。表示から除外しています。");
         String renderFailure=RenderStatus.latest(this);
         if(!renderFailure.isEmpty())info(renderFailure);
-        action("えらべるPayのポイント履歴をChromeで開く",
-            ()->openUrl("https://wallet.vaton.jp/point/point_logs"));
-        action("CSVを取り込む",()->pick("text/*",OPEN_CSV));
-        action("データ更新（ポイント履歴を自動取得）",
-            ()->startActivity(new Intent(this,PayFetchActivity.class)));
-        action("TikTok収益を手動追加",this::showManualAdd);
-        action("TikTok Liteの損失を手動追加",()->showLossAdd("tiktok"));
-        action("クーポンの損失を手動追加",()->showLossAdd("coupon"));
-        action("Couponを今すぐ更新",()->{
-            RevenueUpdate.start(this,()->runOnUiThread(()->execute(this::showHome)));
-            status.setText("更新中（正常値は維持）");
-        });
-        status=text(RevenueUpdate.busy()?"更新中（正常値は維持）":"",13);content.addView(status);
-        action("月間目標を設定",this::showGoals);
-        action("収益・損失履歴の編集",this::showHistory);
-        action("表示設定・進捗ゲージ",()->startActivity(new Intent(this,SettingsActivity.class)));
-        action("クーポン日別の接続設定",this::showCouponDailyConnection);
-        action("バックアップ・復元",this::showBackupMenu);
+
+        section("収支修正");
+        LinearLayout fixRow=twoColumns();
+        halfButton(fixRow,"Coupon",()->showBalanceFix("coupon"),true);
+        halfButton(fixRow,"TikTok",()->showBalanceFix("tiktok"),false);
+
+        section("履歴・目標");
+        LinearLayout historyRowLayout=twoColumns();
+        halfButton(historyRowLayout,"収支修正の履歴",this::showHistory,true);
+        halfButton(historyRowLayout,"月間目標を設定",this::showGoals,false);
+
+        section("設定");
+        settingRow("表示設定・進捗ゲージ",()->startActivity(new Intent(this,SettingsActivity.class)));
+        settingRow("クーポン日別の接続設定",this::showCouponDailyConnection);
+        settingRow("バックアップ・復元",this::showBackupMenu);
         if(!BackupCoordinator.get(this).meta.getString("error","").isEmpty() || BackupCoordinator.get(this).meta.getString("tree","").isEmpty()){
             info(BackupCoordinator.get(this).status());
             action("自動バックアップの保存先を設定・確認",()->startActivity(new Intent(this,BackupActivity.class)));
         }
+    }
+    private void showCsvAcquire(){
+        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("CSV取得")
+            .setItems(CSV_ACQUIRE_CHOICES,(d,w)->execute(()->{
+                if(w==0)startActivity(new Intent(this,PayFetchActivity.class));
+                else openUrl("https://wallet.vaton.jp/point/point_logs");
+            }))
+            .setNegativeButton("やめる",null).show());
     }
     private void showBackupMenu() throws Exception {
         screen("バックアップ・復元");
@@ -322,25 +425,57 @@ public final class ManagementActivity extends Activity {
         }
         return group;
     }
-    private void showManualAdd() throws Exception {
-        EditText date=field(today(),false),value=field("",true);
-        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("TikTok収益の手動追加")
-            .setView(form(new String[]{"日付（yyyy-MM-dd）","追加金額（円）"},new EditText[]{date,value}))
-            .setNegativeButton("やめる",null)
-            .setPositiveButton("追加",(d,w)->execute(()->{
-                model.addManual(date.getText().toString(),RevenueManager.parseAmount(value.getText().toString(),true));
-                showHome();
-            })).show());
-    }
-    private void showLossAdd(String category) throws Exception {
+    private void showBalanceFix(String category) throws Exception {
         RevenueManager.requireCategory(category);
+        boolean coupon="coupon".equals(category);
         EditText date=field(today(),false),value=field("",true);
-        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle(lossLabel(category)+"の損失を手動追加")
-            .setView(form(new String[]{"損失日（yyyy-MM-dd）","損失金額（円）"},new EditText[]{date,value}))
+        boolean[] increase={true};
+        LinearLayout group=new LinearLayout(this);group.setOrientation(LinearLayout.VERTICAL);
+        group.setPadding(dp(16),dp(12),dp(16),dp(8));
+        TextView dateLabel=new TextView(this);dateLabel.setText("日付（yyyy-MM-dd）");
+        dateLabel.setTextColor(0xff333333);BundledFont.apply(dateLabel);
+        group.addView(dateLabel);group.addView(date);
+        LinearLayout seg=new LinearLayout(this);seg.setOrientation(LinearLayout.HORIZONTAL);
+        Button plus=new Button(this),minus=new Button(this);
+        for(Button b:new Button[]{plus,minus}){b.setAllCaps(false);b.setTextSize(16);BundledFont.apply(b);}
+        plus.setText("＋ 増やす");minus.setText("－ 減らす");
+        Runnable paint=()->{
+            plus.setBackgroundColor(increase[0]?0xffffd43b:0xffeeeeee);
+            plus.setTextColor(0xff111111);
+            minus.setBackgroundColor(increase[0]?0xffeeeeee:0xffffd43b);
+            minus.setTextColor(0xff111111);
+        };
+        plus.setOnClickListener(v->{increase[0]=true;paint.run();});
+        minus.setOnClickListener(v->{increase[0]=false;paint.run();});
+        paint.run();
+        LinearLayout.LayoutParams segLp=new LinearLayout.LayoutParams(0,dp(52),1f);
+        segLp.rightMargin=dp(4);seg.addView(plus,segLp);
+        LinearLayout.LayoutParams segLp2=new LinearLayout.LayoutParams(0,dp(52),1f);
+        segLp2.leftMargin=dp(4);seg.addView(minus,segLp2);
+        LinearLayout.LayoutParams segRowLp=new LinearLayout.LayoutParams(-1,-2);
+        segRowLp.topMargin=dp(10);segRowLp.bottomMargin=dp(10);
+        group.addView(seg,segRowLp);
+        TextView amountLabel=new TextView(this);amountLabel.setText("金額（円）");
+        amountLabel.setTextColor(0xff333333);BundledFont.apply(amountLabel);
+        group.addView(amountLabel);group.addView(value);
+        if(coupon){
+            TextView note=new TextView(this);
+            note.setText("増やす分は中央管理台帳の取得分とは別に加算します。台帳を再取得しても消えたり二重に数えたりしません。");
+            note.setTextColor(0xff555555);note.setTextSize(12);BundledFont.apply(note);
+            group.addView(note);
+        }
+        BundledFont.applyDialog(new AlertDialog.Builder(this)
+            .setTitle((coupon?"Coupon":"TikTok")+"の収支修正")
+            .setView(group)
             .setNegativeButton("やめる",null)
-            .setPositiveButton("損失を登録",(d,w)->execute(()->{
-                model.addLoss(date.getText().toString(),category,
-                    RevenueManager.parseAmount(value.getText().toString(),true));
+            .setPositiveButton("保存",(d,w)->execute(()->{
+                long amount=RevenueManager.parseAmount(value.getText().toString(),true);
+                String day=date.getText().toString();
+                switch(balanceFixRoute(category,increase[0])){
+                    case "couponManual":model.addCouponManual(day,amount);break;
+                    case "manual":model.addManual(day,amount);break;
+                    default:model.addLoss(day,category,amount);break;
+                }
                 showHome();
             })).show());
     }
@@ -348,7 +483,7 @@ public final class ManagementActivity extends Activity {
         EditText t=field(String.valueOf(model.goal("tiktok")),true);
         EditText c=field(String.valueOf(model.goal("coupon")),true);
         BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("月間目標設定")
-            .setView(form(new String[]{"TikTok（円）","Coupon（円）"},new EditText[]{t,c}))
+            .setView(form(new String[]{"Coupon（円）","TikTok（円）"},new EditText[]{c,t}))
             .setNegativeButton("キャンセル",null)
             .setPositiveButton("保存",(d,w)->execute(()->{
                 model.setGoals(RevenueManager.parseAmount(t.getText().toString(),true),
@@ -396,9 +531,9 @@ public final class ManagementActivity extends Activity {
         return row;
     }
     private void showHistory() throws Exception {
-        screen("収益履歴");
+        screen("収支修正の履歴");
         action("← 管理トップへ",this::showHome);
-        info("単位：円　損失控除後の収支を表示。月を押すと収益・損失の編集／削除ができます。");
+        info("単位：円　損失控除後の収支を表示。月を押すと増やす／減らすの編集・削除ができます。");
         // Present all known source months, including Coupon-only archived months.
         List<String> months=new ArrayList<>();
         for(Iterator<String> it=model.months().keys();it.hasNext();)months.add(it.next());
@@ -406,6 +541,11 @@ public final class ManagementActivity extends Activity {
         JSONArray lossRows=model.losses();
         for(int i=0;i<lossRows.length();i++){
             String m=lossRows.getJSONObject(i).getString("date").substring(0,7);
+            if(!months.contains(m))months.add(m);
+        }
+        JSONArray couponManualRows=model.couponManual();
+        for(int i=0;i<couponManualRows.length();i++){
+            String m=couponManualRows.getJSONObject(i).getString("date").substring(0,7);
             if(!months.contains(m))months.add(m);
         }
         if(!months.contains(model.month()))months.add(model.month());
@@ -434,8 +574,8 @@ public final class ManagementActivity extends Activity {
         table.setOrientation(LinearLayout.VERTICAL);
         table.setBackgroundColor(0xff090909);
         content.addView(table,new LinearLayout.LayoutParams(-1,-2));
-        historyRow(table,new String[]{"","合計","TikTok","Coupon"},true,true,"収益履歴の項目",null);
-        historyRow(table,new String[]{"全期間",tableAmount(RevenueMath.netTotal(allTikTok,allCoupon)),tableAmount(allTikTok),tableAmount(allCoupon)},
+        historyRow(table,new String[]{"","合計","Coupon","TikTok"},true,true,"収益履歴の項目",null);
+        historyRow(table,new String[]{"全期間",tableAmount(RevenueMath.netTotal(allTikTok,allCoupon)),tableAmount(allCoupon),tableAmount(allTikTok)},
             false,true,"全期間収益",null);
         for(java.util.Map.Entry<String,long[]> year:years.entrySet()) {
             String y=year.getKey();long[] values=year.getValue();
@@ -448,43 +588,60 @@ public final class ManagementActivity extends Activity {
                 if(total==RevenueMath.UNKNOWN)
                     total=numbers[0]!=RevenueMath.UNKNOWN?numbers[0]:numbers[1];
                 String label=String.valueOf(Integer.parseInt(m.substring(5)))+"月";
-                historyRow(table,new String[]{label,tableAmount(total),tableAmount(numbers[0]),tableAmount(numbers[1])},
+                historyRow(table,new String[]{label,tableAmount(total),tableAmount(numbers[1]),tableAmount(numbers[0])},
                     false,false,m+"収益",()->showMonthDetails(m));
             }
         }
     }
     private void showMonthDetails(String month) throws Exception {
         screen(month+" 収益");
-        action("← 収益履歴へ",this::showHistory);
-        content.addView(text("TikTok："+netMoney(model.netTikTok(month))+
-            "（損失 "+money(model.lossTotal(month,"tiktok"))+"）",18));
+        action("← 収支修正の履歴へ",this::showHistory);
         content.addView(text("Coupon："+netMoney(model.netCoupon(month))+
             "（損失 "+money(model.lossTotal(month,"coupon"))+"）",18));
-        heading("手動追加");
+        content.addView(text("TikTok："+netMoney(model.netTikTok(month))+
+            "（損失 "+money(model.lossTotal(month,"tiktok"))+"）",18));
+        heading("Coupon　増やす");
+        JSONArray couponRows=model.couponManual();
+        boolean foundCoupon=false;
+        for(int i=0;i<couponRows.length();i++){
+            JSONObject row=couponRows.getJSONObject(i);
+            if(!row.getString("date").startsWith(month))continue;
+            foundCoupon=true;String id=row.getString("id");
+            Button b=action(row.getString("date")+"   ＋"+money(row.getLong("amount"))+"  編集／削除",
+                ()->showEditCouponManual(id,month));
+            b.setGravity(Gravity.LEFT);
+        }
+        if(!foundCoupon)info("Couponの増やすはありません");
+        heading("Coupon　減らす");
+        if(!lossRows(month,"coupon"))info("Couponの減らすはありません");
+        heading("TikTok　増やす");
         JSONArray rows=model.manual();
         boolean found=false;
         for(int i=0;i<rows.length();i++){
             JSONObject row=rows.getJSONObject(i);
             if(!row.getString("date").startsWith(month))continue;
             found=true;String id=row.getString("id");
-            Button b=action(row.getString("date")+"   "+money(row.getLong("amount"))+"  編集／削除",
+            Button b=action(row.getString("date")+"   ＋"+money(row.getLong("amount"))+"  編集／削除",
                 ()->showEditManual(id,month));
             b.setGravity(Gravity.LEFT);
         }
-        if(!found)info("収益の手動追加はありません");
-        heading("損失の手動追加");
+        if(!found)info("TikTokの増やすはありません");
+        heading("TikTok　減らす");
+        if(!lossRows(month,"tiktok"))info("TikTokの減らすはありません");
+    }
+    private boolean lossRows(String month,String category) throws Exception {
         JSONArray losses=model.losses();
         boolean hasLoss=false;
         for(int i=0;i<losses.length();i++){
             JSONObject row=losses.getJSONObject(i);
+            if(!category.equals(row.getString("category")))continue;
             if(!row.getString("date").startsWith(month))continue;
             hasLoss=true;String id=row.getString("id");
-            Button b=action(row.getString("date")+" "+lossLabel(row.getString("category"))+
-                " −"+money(row.getLong("amount"))+"  編集／削除",
+            Button b=action(row.getString("date")+"   −"+money(row.getLong("amount"))+"  編集／削除",
                 ()->showEditLoss(id,month));
             b.setGravity(Gravity.LEFT);
         }
-        if(!hasLoss)info("損失の手動追加はありません");
+        return hasLoss;
     }
     private void showEditLoss(String id,String month) throws Exception {
         JSONObject entry=null;
@@ -495,11 +652,11 @@ public final class ManagementActivity extends Activity {
         String category=entry.getString("category");
         EditText date=field(entry.getString("date"),false);
         EditText value=field(String.valueOf(entry.getLong("amount")),true);
-        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle(lossLabel(category)+"の損失を編集")
-            .setView(form(new String[]{"損失日（yyyy-MM-dd）","損失金額（円）"},new EditText[]{date,value}))
+        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle(("coupon".equals(category)?"Coupon":"TikTok")+"の減らすを編集")
+            .setView(form(new String[]{"日付（yyyy-MM-dd）","金額（円）"},new EditText[]{date,value}))
             .setNeutralButton("削除",(d,w)->{BundledFont.applyDialog(new AlertDialog.Builder(this)
-                .setTitle("損失履歴を削除しますか？")
-                .setMessage("この損失記録だけを削除します。元の収益は変更しません。")
+                .setTitle("減らす記録を削除しますか？")
+                .setMessage("この減らす記録だけを削除します。元の収益は変更しません。")
                 .setNegativeButton("キャンセル",null)
                 .setPositiveButton("削除",(x,y)->execute(()->{
                     model.deleteLoss(id);showMonthDetails(month);
@@ -511,6 +668,30 @@ public final class ManagementActivity extends Activity {
                 showMonthDetails(month);
             })).show());
     }
+    private void showEditCouponManual(String id,String month) throws Exception {
+        JSONObject entry=null;
+        JSONArray rows=model.couponManual();
+        for(int i=0;i<rows.length();i++)
+            if(id.equals(rows.getJSONObject(i).optString("id")))entry=rows.getJSONObject(i);
+        if(entry==null){showMonthDetails(month);return;}
+        EditText date=field(entry.getString("date"),false);
+        EditText value=field(String.valueOf(entry.getLong("amount")),true);
+        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("Couponの増やすを編集")
+            .setView(form(new String[]{"日付（yyyy-MM-dd）","金額（円）"},new EditText[]{date,value}))
+            .setNeutralButton("削除",(d,w)->{BundledFont.applyDialog(new AlertDialog.Builder(this)
+                .setTitle("Couponの増やすを削除しますか？")
+                .setMessage("この増やす記録だけを削除します。台帳の取得分は変更しません。")
+                .setNegativeButton("キャンセル",null)
+                .setPositiveButton("削除",(x,y)->execute(()->{
+                    model.deleteCouponManual(id);showMonthDetails(month);
+                })).show());})
+            .setNegativeButton("戻る",null)
+            .setPositiveButton("変更を保存",(d,w)->execute(()->{
+                model.updateCouponManual(id,date.getText().toString(),
+                    RevenueManager.parseAmount(value.getText().toString(),true));
+                showMonthDetails(month);
+            })).show());
+    }
     private void showEditManual(String id,String month) throws Exception {
         JSONObject entry=null;
         JSONArray rows=model.manual();
@@ -518,10 +699,10 @@ public final class ManagementActivity extends Activity {
         if(entry==null){showHistory();return;}
         EditText date=field(entry.getString("date"),false);
         EditText value=field(String.valueOf(entry.getLong("amount")),true);
-        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("手動追加を編集")
+        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("TikTokの増やすを編集")
             .setView(form(new String[]{"日付（yyyy-MM-dd）","金額（円）"},new EditText[]{date,value}))
-            .setNeutralButton("削除",(d,w)->{BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("履歴を削除しますか？")
-                .setMessage("この手動追加だけを削除します。")
+            .setNeutralButton("削除",(d,w)->{BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("増やす記録を削除しますか？")
+                .setMessage("この増やす記録だけを削除します。")
                 .setNegativeButton("キャンセル",null).setPositiveButton("削除",(x,y)->execute(()->{
                     model.deleteManual(id);showMonthDetails(month);
                 })).show());})

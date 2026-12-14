@@ -17,6 +17,7 @@ final class CalendarRevenueData {
         final long[][] losses=new long[32][2]; // TikTok Lite, Coupon
         final long[] dailyLosses=new long[32];
         int excludedLossRows; // malformed loss rows skipped by the projection (2-2)
+        int excludedCouponManualRows; // malformed manual Coupon rows skipped (code52)
         boolean tiktokDaily;
         Month(){for(long[] row:days)Arrays.fill(row,-1L);}
     }
@@ -96,6 +97,27 @@ final class CalendarRevenueData {
                 result.dailyLosses[day]=newDaily;
                 if(column==0)tikTokLoss=newTotal;else couponLoss=newTotal;
             }
+            long[] couponManualByDay=new long[32];long couponManualTotal=0;
+            JSONArray couponManual=state.optJSONArray("couponManual");
+            if(state.has("couponManual")&&couponManual==null)
+                throw new IllegalArgumentException("Invalid manual Coupon revenue");
+            if(couponManual!=null)for(int i=0;i<couponManual.length();i++){
+                // Same row isolation as losses: a malformed row is skipped
+                // and counted, never blanking the whole month.
+                JSONObject row=couponManual.optJSONObject(i);
+                String date=row==null?"":row.optString("date","");
+                long amount=row==null?-1:row.optLong("amount",-1);
+                if(row==null||date.length()!=10||amount<=0){result.excludedCouponManualRows++;continue;}
+                if(!date.startsWith(selected+"-"))continue;
+                int day;
+                try{day=Integer.parseInt(date.substring(8));}catch(Exception bad){result.excludedCouponManualRows++;continue;}
+                if(day<1||day>daysInMonth(selected)){result.excludedCouponManualRows++;continue;}
+                long newCell=sum(couponManualByDay[day],amount);
+                long newTotal=sum(couponManualTotal,amount);
+                if(newCell<0||newTotal<0){result.excludedCouponManualRows++;continue;}
+                couponManualByDay[day]=newCell;
+                couponManualTotal=newTotal;
+            }
             // The legacy site snapshot writes a monthly value to the existing widget cache.
             // It is a monthly fallback only: no daily breakdown may be inferred from it.
             long oldTotal=selected.equals(p.getString("importMonth",""))
@@ -138,6 +160,21 @@ final class CalendarRevenueData {
                     result.totals[1]=total;
                 if(total==result.totals[1])
                     applyDays(couponMonth.optJSONObject("days"),selected,couponMonth.optLong("sum",-1),result.days,1);
+            }
+            // Manual Coupon revenue (code52) is added on top of the Ledger
+            // projection; the Ledger cache/archive values stay untouched, so
+            // a Ledger refresh can neither erase nor double-count it. A day
+            // with a manual addition is known even when the Ledger daily
+            // breakdown has not been obtained.
+            if(couponManualTotal>0){
+                for(int day=1;day<=daysInMonth(selected);day++){
+                    long manualAmount=couponManualByDay[day];
+                    if(manualAmount<=0)continue;
+                    result.days[day][1]=result.days[day][1]>=0
+                        ?sum(result.days[day][1],manualAmount):manualAmount;
+                }
+                result.totals[1]=result.totals[1]>=0
+                    ?sum(result.totals[1],couponManualTotal):couponManualTotal;
             }
             result.totalKnown[2]=result.totals[2]>=0;
             result.totalKnown[1]=result.totals[1]>=0;

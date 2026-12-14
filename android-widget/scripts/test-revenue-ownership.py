@@ -181,6 +181,56 @@ public class RevenueOwnershipFixture {
     rejects(()->RevenueStore.Import.parse(Uri.parse(uri.replace("v=1","v=2"))),
       "legacy format version validation remains active");
 
+    // code52: manual Coupon revenue is a separate local addition on top of
+    // the read-only Ledger value.
+    manager.addCouponManual(month+"-01",300);
+    String couponManualId=manager.couponManual().getJSONObject(0).getString("id");
+    ok(manager.couponLedger(month)<0&&manager.coupon(month)==300&&manager.netCoupon(month)==300,
+      "manual Coupon revenue displays before the Ledger value is obtained");
+    RevenueStore.saveCoupon(context,month,500);
+    ok(manager.couponLedger(month)==500&&manager.coupon(month)==800,
+      "Ledger value and manual Coupon revenue add exactly once");
+    ok(RevenueStore.prefs(context).getLong("coupon",-1)==500,
+      "manual addition never rewrites the stored Ledger cache");
+    RevenueStore.saveCoupon(context,month,600);
+    ok(manager.coupon(month)==900,"Ledger refresh neither erases nor double-counts manual Coupon revenue");
+    manager.addLoss(month+"-01","coupon",80);
+    ok(manager.netCoupon(month)==820,"Coupon loss still subtracts once from the gross");
+    RevenueStore.Data widget=RevenueStore.read(context);
+    ok(widget.couponLedger==600&&widget.couponManual==300&&widget.coupon==900
+        &&widget.values()[2]==820,"widget projection carries Ledger plus manual minus loss");
+    CalendarRevenueData.Month calendar=CalendarRevenueData.read(context,month);
+    ok(calendar.totals[1]==820&&calendar.days[1][1]==300&&calendar.days[1][0]==210,
+      "calendar month and day include manual Coupon revenue once");
+    manager.updateCouponManual(couponManualId,month+"-02",400);
+    ok(manager.coupon(month)==1000,"editing manual Coupon revenue replaces its amount once");
+    String couponBackup=manager.backup();
+    manager.deleteCouponManual(couponManualId);
+    ok(manager.coupon(month)==600,"deleting manual Coupon revenue restores the Ledger value");
+    manager.replaceFromJson(couponBackup);
+    ok(manager.coupon(month)==1000&&manager.couponManualTotal(month)==400,
+      "backup restores manual Coupon revenue");
+    String previousMonth=RevenueMath.date("yyyy-MM",System.currentTimeMillis()-35L*24*60*60*1000);
+    manager.addCouponManual(previousMonth+"-05",79);
+    RevenueStore.saveCoupon(context,previousMonth,321);
+    RevenueStore.saveCoupon(context,month,600);
+    ok(manager.coupon(previousMonth)==400
+        &&manager.couponHistory().getLong(previousMonth)==321,
+      "archived month adds manual revenue without rewriting the archive");
+    JSONObject legacyBackup=new JSONObject(manager.backup());
+    legacyBackup.remove("couponManual");
+    manager.replaceFromJson(legacyBackup.toString());
+    ok(manager.couponManualTotal(month)==0&&manager.coupon(month)==600,
+      "pre-code52 backup without couponManual still restores");
+    JSONObject overflow=new JSONObject(manager.backup());
+    overflow.put("couponManual",new JSONArray()
+      .put(new JSONObject().put("id","cm1").put("date",month+"-01").put("amount",RevenueMath.MAX_YEN))
+      .put(new JSONObject().put("id","cm2").put("date",month+"-02").put("amount",1)));
+    rejects(()->RevenueManager.validate(overflow),"manual Coupon MAX+1 aggregate rejected");
+    overflow.getJSONArray("couponManual").getJSONObject(1).put("id","cm1");
+    overflow.getJSONArray("couponManual").getJSONObject(0).put("amount",1);
+    rejects(()->RevenueManager.validate(overflow),"duplicate manual Coupon id rejected");
+
     JSONObject candidate=new RevenueManager(context).snapshot();
     String absent=month.equals("2000-01")?"2000-02":"2000-01";
     candidate.put("losses",new JSONArray()
