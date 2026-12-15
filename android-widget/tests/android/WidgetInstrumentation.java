@@ -1133,7 +1133,9 @@ public class WidgetInstrumentation extends Instrumentation {
                         android.widget.TextView metadata=reference.findViewById(R.id.calendar_day_total);
                         CalendarTotalRaster.Result explicit=CalendarTotalRaster.render(app,metadata.getText(),new android.text.TextPaint(metadata.getPaint()),metadata.getCurrentTextColor());
                         ok(explicit.bitmap.sameAs(rendered),"delivered total matches explicit corporate-font raster, including reduced minus");
-                        explicit.bitmap.recycle();
+                        // CalendarTotalRaster caches and shares its bitmaps;
+                        // callers never recycle them (recycling here poisoned
+                        // the cache and crashed the next same-key render).
                         android.graphics.Rect all=bitmapInk(rendered,-1),digits=bitmapInk(rendered,all.bottom-1);
                         android.view.View slot=actual.findViewById(R.id.calendar_total_slot);
                         rightGaps[day]=slot.getWidth()-(relativeLeft(image,slot)+digits.right);
