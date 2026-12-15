@@ -476,6 +476,27 @@ public class WidgetInstrumentation extends Instrumentation {
             ok(financialLock.await(3,TimeUnit.SECONDS),"financial owner obtains backup lock");
             runOnMainSync(()->{mainRender.countDown();CalendarWidget.renderOne(c,id);});
             ok(writerDone.await(3,TimeUnit.SECONDS),"background render never waits for a renderer lock while holding financial lock");waitForIdleSync();
+            // Quiesce asynchronous full renders before opening the counting
+            // window. Binding a widget and changing its options deliver
+            // onUpdate/onAppWidgetOptionsChanged broadcasts on the system's
+            // schedule, and onUpdate also starts a RevenueUpdate whose
+            // completion redraws every calendar widget in full. Any of
+            // those landing inside the tap window adds exactly one full
+            // render that did not come from a tap (seen in code46 run
+            // 43557810535 and code52 run 49434953727: partial +17 as
+            // required, full +1). Cancel queued jobs, wait out an
+            // in-flight update, and require both counters to stay stable
+            // for a full second before snapshotting them. The assertion
+            // below stays exact: 17 taps, 17 partials, zero full renders.
+            int stableFull=-1,stablePartial=-1,stableTicks=0;
+            for(int n=0;n<600&&stableTicks<20;n++){
+                RevenueJob.cancel(c);waitForIdleSync();Thread.sleep(50);
+                if(RevenueUpdate.busy()){stableTicks=0;stableFull=CalendarWidget.fullRenderCount;stablePartial=CalendarWidget.partialRenderCount;continue;}
+                if(CalendarWidget.fullRenderCount!=stableFull||CalendarWidget.partialRenderCount!=stablePartial){
+                    stableFull=CalendarWidget.fullRenderCount;stablePartial=CalendarWidget.partialRenderCount;stableTicks=0;
+                }else stableTicks++;
+            }
+            ok(stableTicks>=20&&!RevenueUpdate.busy(),"widget renders quiesce before rapid-tap counting window");
             final android.view.View[] firstDay={null};runOnMainSync(()->firstDay[0]=((android.view.ViewGroup)view[0].findViewById(R.id.calendar_week_0)).getChildAt(0));
             ok(firstDay[0]!=null,"full host contains daily grid");int full=CalendarWidget.fullRenderCount,partial=CalendarWidget.partialRenderCount;
             for(int tap=0;tap<17;tap++)runOnMainSync(()->view[0].findViewById(R.id.calendar_summary).performClick());
