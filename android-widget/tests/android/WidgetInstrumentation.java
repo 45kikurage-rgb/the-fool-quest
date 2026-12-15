@@ -1480,7 +1480,7 @@ public class WidgetInstrumentation extends Instrumentation {
                 "CSV取得 offers auto fetch and Chrome history");
             ok(button(home.getWindow().getDecorView(),"旧サイトの移行ファイル作成ページ")==null,
                 "migration controls are not shown on normal management screen");
-            ok(button(home.getWindow().getDecorView(),"バックアップ・復元")!=null,
+            ok(button(home.getWindow().getDecorView(),"バックアップ・復元　›")!=null,
                 "backup recovery remains accessible");
         });
         waitForIdleSync();
