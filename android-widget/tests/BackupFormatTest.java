@@ -11,6 +11,7 @@ public final class BackupFormatTest {
             .put("months",new JSONObject().put("2026-11",new JSONObject().put("csv",300).put("csvDailyComplete",true).put("csvDaily",new JSONObject().put("2026-11-01",300))))
             .put("manual",new JSONArray().put(new JSONObject().put("id","manual-1").put("date","2026-11-01").put("amount",25)))
             .put("losses",new JSONArray().put(new JSONObject().put("id","loss-1").put("date","2026-11-01").put("amount",7).put("category","coupon")))
+            .put("couponManual",new JSONArray().put(new JSONObject().put("id","coupon-manual-1").put("date","2026-11-02").put("amount",60)))
             .put("goals",new JSONObject().put("tiktok",123000).put("coupon",456000));
         Map<String,Object> p=new HashMap<>();p.put("nativeRevenueV1",nativeData.toString());p.put("font",37);p.put("goalTotal",579000L);
         p.put("calendar.forecastHidden.3",1);p.put("calendar.filter.3",2);p.put("paceColors",true);p.put("myBestCouponDailyCredentialV1","secret-value");p.put("password","not-for-backup");
@@ -23,7 +24,17 @@ public final class BackupFormatTest {
         ok(out.get("calendar.forecastHidden.3").equals(1),"forecast visibility preserved");
         ok(out.get("paceColors") instanceof Boolean,"boolean preserved");
         ok(new JSONObject((String)out.get("nativeRevenueV1")).getJSONArray("losses").getJSONObject(0).getLong("amount")==7,"category loss preserved");
-        ok(BackupFormat.records(out)==3,"monthly manual loss count verified");
+        ok(new JSONObject((String)out.get("nativeRevenueV1")).getJSONArray("couponManual").getJSONObject(0).getLong("amount")==60,"manual Coupon revenue preserved");
+        ok(BackupFormat.records(out)==4,"monthly manual coupon-manual loss count verified");
+        ok(BackupFormat.summary(parsed).contains("クーポン収益手動：1"),"summary counts manual Coupon revenue");
+        // Backups written before code52 have no couponManual field and
+        // must still parse and restore unchanged.
+        JSONObject legacyNative=new JSONObject(nativeData.toString());legacyNative.remove("couponManual");
+        Map<String,Object> legacy=new HashMap<>(p);legacy.put("nativeRevenueV1",legacyNative.toString());
+        String legacyJson=BackupFormat.create(legacy,"change",1794096000000L,51);
+        Map<String,Object> legacyOut=BackupFormat.decode(BackupFormat.parse(legacyJson).getJSONObject("preferences"));
+        ok(!new JSONObject((String)legacyOut.get("nativeRevenueV1")).has("couponManual")
+            &&BackupFormat.records(legacyOut)==3,"pre-code52 backup without couponManual still restores");
         rejects(()->BackupFormat.parse(json.replace("579000","579001")),"corrupted payload checksum refused");
         JSONObject env=new JSONObject(json),body=new JSONObject(env.getString("body"));body.put("version",2);
         String bodyText=body.toString();String unsupported=new JSONObject().put("body",bodyText).put("sha256",BackupFormat.sha(bodyText)).toString();

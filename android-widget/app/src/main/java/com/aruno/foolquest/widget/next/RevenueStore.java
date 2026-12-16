@@ -12,10 +12,12 @@ final class RevenueStore {
     static final class Data {
         String month, importMonth, couponMonth, error, errorCode;
         long tiktok=-1,coupon=-1,goalTotal=-1,goalTiktok=-1,goalCoupon=-1,couponAt,importAt;
+        /** Ledger-sourced Coupon value only; coupon is the display gross. */
+        long couponLedger=-1,couponManual;
         long lossTiktok,lossCoupon;
-        boolean lossesValid=true,loading;
+        boolean lossesValid=true,couponManualValid=true,loading;
         long[] values(){
-            if(!lossesValid)return new long[]{RevenueMath.UNKNOWN,RevenueMath.UNKNOWN,RevenueMath.UNKNOWN};
+            if(!lossesValid||!couponManualValid)return new long[]{RevenueMath.UNKNOWN,RevenueMath.UNKNOWN,RevenueMath.UNKNOWN};
             long t=RevenueMath.net(tiktok,lossTiktok),c=RevenueMath.net(coupon,lossCoupon);
             return new long[]{RevenueMath.netTotal(t,c),t,c};
         }
@@ -28,12 +30,22 @@ final class RevenueStore {
         d.couponAt=p.getLong("couponAt",0); d.importAt=p.getLong("importAt",0);
         // Do not mix different months or turn missing TikTok into zero.
         if(d.importMonth.equals(d.month)) d.tiktok=p.getLong("tiktok",-1);
-        if(d.couponMonth.equals(d.month)) d.coupon=p.getLong("coupon",-1);
-        // If the month rolled over and the new fetch fails, keep the previous coherent display.
-        if(d.coupon<0 && d.couponAt>0) {
-            d.month=d.couponMonth; d.coupon=p.getLong("coupon",-1);
+        if(d.couponMonth.equals(d.month)) d.couponLedger=p.getLong("coupon",-1);
+        long manual=RevenueManager.readCouponManual(p,d.month);
+        if(manual<0)d.couponManualValid=false;else d.couponManual=manual;
+        // If the month rolled over and the new fetch fails, keep the previous
+        // coherent display. A manual Coupon addition for the new month is
+        // known revenue, so it keeps the display on the new month instead.
+        if(d.couponLedger<0 && d.couponManual==0 && d.couponAt>0) {
+            d.month=d.couponMonth; d.couponLedger=p.getLong("coupon",-1);
             d.tiktok=d.importMonth.equals(d.month)?p.getLong("tiktok",-1):-1;
+            long previousManual=RevenueManager.readCouponManual(p,d.month);
+            if(previousManual<0)d.couponManualValid=false;else d.couponManual=previousManual;
         }
+        // Display gross: Ledger value plus the separate manual additions.
+        // The stored Ledger cache itself is never rewritten with the sum.
+        d.coupon=d.couponLedger<0?(d.couponManual>0?d.couponManual:-1)
+            :RevenueMath.total(d.couponLedger,d.couponManual);
         long[] losses=RevenueManager.readLosses(p,d.month);
         if(losses==null)d.lossesValid=false;
         else{d.lossTiktok=losses[0];d.lossCoupon=losses[1];}

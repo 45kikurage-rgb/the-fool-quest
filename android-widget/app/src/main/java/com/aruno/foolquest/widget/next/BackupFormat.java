@@ -144,6 +144,7 @@ final class BackupFormat {
             JSONObject n=new JSONObject((String)p.get("nativeRevenueV1"));
             count+=n.getJSONObject("months").length()+n.getJSONArray("manual").length();
             JSONArray losses=n.optJSONArray("losses");if(losses!=null)count+=losses.length();
+            JSONArray couponManual=n.optJSONArray("couponManual");if(couponManual!=null)count+=couponManual.length();
         }
         for(String k:Arrays.asList("couponRevenueMonthlyV1","couponRevenueDailyV2"))if(p.containsKey(k))count+=new JSONObject((String)p.get(k)).length();
         if(p.containsKey("tiktok"))count++;if(p.containsKey("coupon"))count++;
@@ -184,7 +185,7 @@ final class BackupFormat {
         out.append("保存日時：").append(RevenueMath.date("yyyy-MM-dd HH:mm:ss",b.getLong("savedAt"))).append("\n保存件数：").append(b.getInt("records")).append("\n設定項目：").append(p.size()).append("\nSHA-256：正常");
         if(p.containsKey("nativeRevenueV1")){
             JSONObject n=new JSONObject((String)p.get("nativeRevenueV1"));
-            out.append("\n月別：").append(n.getJSONObject("months").length()).append("／手動：").append(n.getJSONArray("manual").length()).append("／損失：").append(n.optJSONArray("losses")==null?0:n.getJSONArray("losses").length());
+            out.append("\n月別：").append(n.getJSONObject("months").length()).append("／手動：").append(n.getJSONArray("manual").length()).append("／クーポン収益手動：").append(n.optJSONArray("couponManual")==null?0:n.getJSONArray("couponManual").length()).append("／損失：").append(n.optJSONArray("losses")==null?0:n.getJSONArray("losses").length());
             out.append("\n目標 TikTok：").append(n.getJSONObject("goals").getLong("tiktok")).append("／Coupon：").append(n.getJSONObject("goals").getLong("coupon"));
         }
         return out.toString();

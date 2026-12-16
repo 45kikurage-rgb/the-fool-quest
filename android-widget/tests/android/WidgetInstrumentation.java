@@ -476,6 +476,27 @@ public class WidgetInstrumentation extends Instrumentation {
             ok(financialLock.await(3,TimeUnit.SECONDS),"financial owner obtains backup lock");
             runOnMainSync(()->{mainRender.countDown();CalendarWidget.renderOne(c,id);});
             ok(writerDone.await(3,TimeUnit.SECONDS),"background render never waits for a renderer lock while holding financial lock");waitForIdleSync();
+            // Quiesce asynchronous full renders before opening the counting
+            // window. Binding a widget and changing its options deliver
+            // onUpdate/onAppWidgetOptionsChanged broadcasts on the system's
+            // schedule, and onUpdate also starts a RevenueUpdate whose
+            // completion redraws every calendar widget in full. Any of
+            // those landing inside the tap window adds exactly one full
+            // render that did not come from a tap (seen in code46 run
+            // 43557810535 and code52 run 49434953727: partial +17 as
+            // required, full +1). Cancel queued jobs, wait out an
+            // in-flight update, and require both counters to stay stable
+            // for a full second before snapshotting them. The assertion
+            // below stays exact: 17 taps, 17 partials, zero full renders.
+            int stableFull=-1,stablePartial=-1,stableTicks=0;
+            for(int n=0;n<600&&stableTicks<20;n++){
+                RevenueJob.cancel(c);waitForIdleSync();Thread.sleep(50);
+                if(RevenueUpdate.busy()){stableTicks=0;stableFull=CalendarWidget.fullRenderCount;stablePartial=CalendarWidget.partialRenderCount;continue;}
+                if(CalendarWidget.fullRenderCount!=stableFull||CalendarWidget.partialRenderCount!=stablePartial){
+                    stableFull=CalendarWidget.fullRenderCount;stablePartial=CalendarWidget.partialRenderCount;stableTicks=0;
+                }else stableTicks++;
+            }
+            ok(stableTicks>=20&&!RevenueUpdate.busy(),"widget renders quiesce before rapid-tap counting window");
             final android.view.View[] firstDay={null};runOnMainSync(()->firstDay[0]=((android.view.ViewGroup)view[0].findViewById(R.id.calendar_week_0)).getChildAt(0));
             ok(firstDay[0]!=null,"full host contains daily grid");int full=CalendarWidget.fullRenderCount,partial=CalendarWidget.partialRenderCount;
             for(int tap=0;tap<17;tap++)runOnMainSync(()->view[0].findViewById(R.id.calendar_summary).performClick());
@@ -1112,7 +1133,9 @@ public class WidgetInstrumentation extends Instrumentation {
                         android.widget.TextView metadata=reference.findViewById(R.id.calendar_day_total);
                         CalendarTotalRaster.Result explicit=CalendarTotalRaster.render(app,metadata.getText(),new android.text.TextPaint(metadata.getPaint()),metadata.getCurrentTextColor());
                         ok(explicit.bitmap.sameAs(rendered),"delivered total matches explicit corporate-font raster, including reduced minus");
-                        explicit.bitmap.recycle();
+                        // CalendarTotalRaster caches and shares its bitmaps;
+                        // callers never recycle them (recycling here poisoned
+                        // the cache and crashed the next same-key render).
                         android.graphics.Rect all=bitmapInk(rendered,-1),digits=bitmapInk(rendered,all.bottom-1);
                         android.view.View slot=actual.findViewById(R.id.calendar_total_slot);
                         rightGaps[day]=slot.getWidth()-(relativeLeft(image,slot)+digits.right);
@@ -1398,32 +1421,94 @@ public class WidgetInstrumentation extends Instrumentation {
         manager.deleteLoss(tikTokLossId);
         ok(manager.lossTotal(month,"coupon")==0&&manager.lossTotal(month,"tiktok")==0,
             "deleting both loss records restores the original values");
+        // code52: manual Coupon revenue adds on top of the Ledger value.
+        manager.addCouponManual(month+"-01",120);
+        String couponManualId=manager.couponManual().getJSONObject(0).getString("id");
+        ok(manager.couponLedger(month)==500&&manager.coupon(month)==620&&manager.netCoupon(month)==620,
+            "manual Coupon revenue adds to the Ledger value exactly once");
+        RevenueStore.Data couponWidget=RevenueStore.read(c);
+        ok(couponWidget.couponLedger==500&&couponWidget.couponManual==120
+            &&couponWidget.coupon==620&&couponWidget.values()[2]==620,
+            "gauge widget projection includes manual Coupon revenue");
+        CalendarRevenueData.Month couponCalendar=CalendarRevenueData.read(c,month);
+        ok(couponCalendar.totals[1]==620&&couponCalendar.days[1][1]==120
+            &&couponCalendar.days[1][0]==870,
+            "calendar month and day include manual Coupon revenue once");
+        RevenueStore.saveCoupon(c,month,500);
+        ok(manager.coupon(month)==620&&prefs.getLong("coupon",-1)==500,
+            "Ledger refresh neither erases nor double-counts manual Coupon revenue");
+        manager.updateCouponManual(couponManualId,month+"-01",200);
+        ok(manager.coupon(month)==700,"editing manual Coupon revenue replaces its amount once");
+        String couponManualBackup=manager.backup();
+        manager.deleteCouponManual(couponManualId);
+        ok(manager.coupon(month)==500,"deleting manual Coupon revenue restores the Ledger value");
+        manager.replaceFromJson(couponManualBackup);
+        ok(manager.coupon(month)==700,"backup restores manual Coupon revenue");
+        manager.deleteCouponManual(manager.couponManual().getJSONObject(0).getString("id"));
+        ok(manager.coupon(month)==500,"manual Coupon fixture cleaned up");
         String lastMonth=RevenueMath.date("yyyy-MM",System.currentTimeMillis()-35L*24*60*60*1000);
         RevenueStore.saveCoupon(c,lastMonth,321);
         RevenueStore.saveCoupon(c,month,1000000);
         ok(manager.coupon(lastMonth)==321,"prior month Coupon persists after month refresh");
         ok(new org.json.JSONObject(manager.backup()).getJSONObject("months").getJSONObject(lastMonth).getLong("coupon")==321,
             "Coupon monthly archive is included in user backup");
+        manager.addCouponManual(lastMonth+"-05",79);
+        ok(manager.coupon(lastMonth)==400&&manager.couponLedger(lastMonth)==321,
+            "archived month adds manual Coupon revenue without rewriting the archive");
+        ok(new org.json.JSONObject(manager.backup()).getJSONObject("months").getJSONObject(lastMonth).getLong("coupon")==321,
+            "backup keeps the archived Ledger value separate from manual additions");
+        manager.deleteCouponManual(manager.couponManual().getJSONObject(0).getString("id"));
         Activity home=startActivitySync(new Intent(c,ManagementActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         ok(home!=null,"native revenue management screen launches");
         long targetTime=System.currentTimeMillis();
-        String[] expectedTargets={RevenueMath.dailyTargetLabel(month,RevenueMath.total(manager.goal("tiktok"),manager.goal("coupon")),targetTime),
-            RevenueMath.dailyTargetLabel(month,manager.goal("tiktok"),targetTime),RevenueMath.dailyTargetLabel(month,manager.goal("coupon"),targetTime)};
+        long couponTarget=RevenueMath.targetThroughToday(month,manager.goal("coupon"),targetTime);
+        long tiktokTarget=RevenueMath.targetThroughToday(month,manager.goal("tiktok"),targetTime);
+        String[] expectedTargets={"今日までの目標（"+RevenueMath.date("M/d",targetTime)+"） "+RevenueMath.money(couponTarget+tiktokTarget),
+            "今日までの目標\n"+RevenueMath.money(couponTarget),
+            "今日までの目標\n"+RevenueMath.money(tiktokTarget)};
         runOnMainSync(()->{
             corporateText(home.getWindow().getDecorView());
-            String[] tags={"target-total","target-tiktok","target-coupon"};
+            String[] tags={"target-total","target-coupon","target-tiktok"};
             for(int i=0;i<3;i++){
                 android.widget.TextView target=home.getWindow().getDecorView().findViewWithTag(tags[i]);
                 ok(target!=null&&target.getText().toString().equals(expectedTargets[i]),"management displays cumulative daily target amount: "+tags[i]);
             }
+            android.view.View root=home.getWindow().getDecorView();
+            android.widget.Button couponUpdate=button(root,"データ更新");
+            android.widget.Button csvAcquire=button(root,"CSV取得");
+            android.widget.Button csvRead=button(root,"CSV読込");
+            ok(couponUpdate!=null&&csvAcquire!=null&&csvRead!=null,"update columns expose Coupon/TikTok actions");
+            int[] couponLoc=new int[2],csvLoc=new int[2],readLoc=new int[2];
+            couponUpdate.getLocationOnScreen(couponLoc);csvAcquire.getLocationOnScreen(csvLoc);
+            csvRead.getLocationOnScreen(readLoc);
+            ok(couponLoc[1]==csvLoc[1]&&couponUpdate.getHeight()==csvAcquire.getHeight()
+                &&csvAcquire.getHeight()==csvRead.getHeight(),
+                "Coupon/TikTok update buttons share the same band and height");
+            ok(couponLoc[0]<csvLoc[0],"Coupon column is left of TikTok");
+            ok(button(root,"Coupon")!=null&&button(root,"TikTok")!=null,"balance fix buttons for Coupon/TikTok");
+            ok(button(root,"収支修正の履歴")!=null&&button(root,"月間目標を設定")!=null,
+                "history and goal buttons present");
+            ok(button(root,"TikTok収益を手動追加")==null&&button(root,"クーポンの収益を手動追加")==null
+                &&button(root,"TikTok Liteの損失を手動追加")==null&&button(root,"クーポンの損失を手動追加")==null
+                &&button(root,"Couponを今すぐ更新")==null&&button(root,"収益・損失履歴の編集")==null,
+                "old scattered manual-add labels are replaced");
+            ok("couponManual".equals(ManagementActivity.balanceFixRoute("coupon",true))
+                &&"manual".equals(ManagementActivity.balanceFixRoute("tiktok",true))
+                &&"loss:coupon".equals(ManagementActivity.balanceFixRoute("coupon",false))
+                &&"loss:tiktok".equals(ManagementActivity.balanceFixRoute("tiktok",false)),
+                "balance fix increase/decrease routes to revenue/loss storage");
+            ok(ManagementActivity.CSV_ACQUIRE_CHOICES.length==2
+                &&ManagementActivity.CSV_ACQUIRE_CHOICES[0].contains("自動で取得")
+                &&ManagementActivity.CSV_ACQUIRE_CHOICES[1].contains("Chrome"),
+                "CSV取得 offers auto fetch and Chrome history");
             ok(button(home.getWindow().getDecorView(),"旧サイトの移行ファイル作成ページ")==null,
                 "migration controls are not shown on normal management screen");
-            ok(button(home.getWindow().getDecorView(),"バックアップ・復元")!=null,
+            ok(button(home.getWindow().getDecorView(),"バックアップ・復元　›")!=null,
                 "backup recovery remains accessible");
         });
         waitForIdleSync();
         png(getUiAutomation().takeScreenshot(),"native-revenue-daily-targets");
-        runOnMainSync(()->button(home.getWindow().getDecorView(),"収益・損失履歴の編集").performClick());
+        runOnMainSync(()->button(home.getWindow().getDecorView(),"収支修正の履歴").performClick());
         waitForIdleSync();
         runOnMainSync(()->{
             android.view.View root=home.getWindow().getDecorView();
@@ -1434,10 +1519,10 @@ public class WidgetInstrumentation extends Instrumentation {
             ok(headings!=null&&all!=null&&year!=null,"history uses four aligned columns for labels, all-time and year");
             ok("合計".equals(((android.widget.TextView)headings.getChildAt(1)).getText().toString()),
                 "four-column revenue headers preserved");
-            ok("TikTok".equals(((android.widget.TextView)headings.getChildAt(2)).getText().toString()),
-                "TikTok column preserved");
-            ok("Coupon".equals(((android.widget.TextView)headings.getChildAt(3)).getText().toString()),
-                "Coupon column preserved");
+            ok("Coupon".equals(((android.widget.TextView)headings.getChildAt(2)).getText().toString()),
+                "Coupon column follows Total");
+            ok("TikTok".equals(((android.widget.TextView)headings.getChildAt(3)).getText().toString()),
+                "TikTok column follows Coupon");
             ok(historyRow(root,String.valueOf(Integer.parseInt(month.substring(5)))+"月")!=null,
                 "current month appears as compact row");
         });
@@ -1706,11 +1791,12 @@ public class WidgetInstrumentation extends Instrumentation {
             ok(!management.isFinishing()&&!management.isDestroyed(),"management stays open");
             runOnMainSync(()->{
                 android.view.View root=management.getWindow().getDecorView();
-                ok(button(root,"収益・損失履歴の編集")!=null,"history accessible on tap");
-                ok(button(root,"TikTok収益を手動追加")!=null,"manual TikTok accessible on tap");
-            ok(button(root,"TikTok Liteの損失を手動追加")!=null,"TikTok losses can be registered");
-            ok(button(root,"クーポンの損失を手動追加")!=null,"Coupon losses can be registered");
-                ok(button(root,"Couponを今すぐ更新")!=null,"Coupon refresh accessible on tap");
+                ok(button(root,"収支修正の履歴")!=null,"history accessible on tap");
+                ok(button(root,"Coupon")!=null&&button(root,"TikTok")!=null,
+                    "balance fix accessible on tap for Coupon/TikTok");
+                ok(button(root,"データ更新")!=null,"Coupon refresh accessible on tap");
+                ok(button(root,"CSV取得")!=null&&button(root,"CSV読込")!=null,
+                    "TikTok CSV actions accessible on tap");
             });
             ok(RevenueUpdate.busy(),"tap starts direct Coupon refresh");
             ok(RevenueStore.read(c).couponAt==beforeTap,"last-good cache survives while updating");

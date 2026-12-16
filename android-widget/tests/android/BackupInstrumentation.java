@@ -65,6 +65,8 @@ public final class BackupInstrumentation extends Instrumentation {
             for(File f:versions){JSONObject body=BackupFormat.parse(BackupCoordinator.read(f));Map<String,Object> p=BackupFormat.decode(body.getJSONObject("preferences"));if(p.containsKey("nativeRevenueV1")&&new JSONObject((String)p.get("nativeRevenueV1")).getJSONArray("manual").length()>0)manualSaved=true;}
             ok(manualSaved,"manual addition automatically creates readable backup");
             m.addLoss(month+"-01","tiktok",80);m.addLoss(month+"-01","coupon",50);
+            m.addCouponManual(month+"-01",60);
+            String couponManualId=m.couponManual().getJSONObject(0).getString("id");
             String lossId=m.losses().getJSONObject(m.losses().length()-2).getString("id");
             DisplaySettings settings=DisplaySettings.load(RevenueStore.prefs(c));settings.font=37;settings.gap=8;settings.calendarHeaderMonthAlign=0;settings.calendarHeaderCategoryAlign=1;settings.calendarHeaderAmountAlign=2;settings.save(RevenueStore.prefs(c));
             CalendarWidgetState.month(c,12345,month);CalendarWidgetState.filter(c,12345,3);
@@ -75,7 +77,7 @@ public final class BackupInstrumentation extends Instrumentation {
             RevenueStore.saveCoupon(c,month,888);
             RevenueStore.prefs(c).edit().putString("couponRevenueMonthlyV1",new JSONObject().put(month,888).toString())
                 .putString("couponRevenueDailyV2",new JSONObject().put(month,new JSONObject().put("total",888).put("sum",888).put("days",new JSONObject().put(month+"-01",888))).toString()).apply();
-            m.updateLoss(lossId,month+"-02","tiktok",99);m.deleteLoss(lossId);
+            m.updateLoss(lossId,month+"-02","tiktok",99);m.deleteLoss(lossId);m.deleteCouponManual(couponManualId);
             settings.font=18;settings.save(RevenueStore.prefs(c));
             synchronized(BackupCoordinator.LOCK){
                 CalendarWidgetState.cycleSummary(c,12345);
@@ -86,13 +88,15 @@ public final class BackupInstrumentation extends Instrumentation {
             ok(CalendarWidgetState.summary(c,12345)==0&&!b.raw.contains("calendar.summary.12345"),"restore cancels delayed category changes instead of overwriting restored configuration");
             m=new RevenueManager(c);
             ok(m.lossTotal(month,"tiktok")==80&&m.lossTotal(month,"coupon")==50,"restore recovers edited/deleted category losses");
+            ok(m.couponManualTotal(month)==60,"restore recovers deleted manual Coupon revenue");
             ok(DisplaySettings.load(RevenueStore.prefs(c)).font==37&&DisplaySettings.load(RevenueStore.prefs(c)).gap==8,"restore recovers typed display settings");
             DisplaySettings restoredHeader=DisplaySettings.load(RevenueStore.prefs(c));ok(restoredHeader.calendarHeaderMonthAlign==0&&restoredHeader.calendarHeaderCategoryAlign==1&&restoredHeader.calendarHeaderAmountAlign==2,"backup restores independent header positions");
             ok(CalendarWidgetState.filter(c,12345)==3,"restore recovers widget configuration");
             ok(m.couponHistory().getLong("2026-09")==777&&m.couponHistory().getLong(month)==888,"restore fills missing historical Coupon months without replacing current projection");
             JSONObject combinedDaily=new JSONObject(RevenueStore.prefs(c).getString("couponRevenueDailyV2","{}"));
             ok(combinedDaily.getJSONObject("2026-09").getLong("total")==777&&combinedDaily.getJSONObject(month).getLong("total")==888,"daily projection merge preserves old history and current authority");
-            ok(RevenueStore.read(c).coupon==888,"restore does not roll back the current server display cache");
+            ok(RevenueStore.read(c).couponLedger==888&&RevenueStore.read(c).coupon==948,
+                "restore keeps current Ledger cache and adds manual Coupon revenue on top");
             File alreadySent=new File(b.directory,"aruno-result-change-1000000000000-00000000-0000-0000-0000-000000000000.json");
             File marker=new File(b.directory,alreadySent.getName()+".sent");
             try{

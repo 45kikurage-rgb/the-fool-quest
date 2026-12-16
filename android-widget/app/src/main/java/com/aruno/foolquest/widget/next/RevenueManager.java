@@ -11,8 +11,10 @@ import java.util.Locale;
 import java.text.SimpleDateFormat;
 
 /**
- * Local TikTok/goal/history owner. Coupon remains read-only from Ledger.
- * Uses a separate preference key; the existing widget keys and renderer are unchanged.
+ * Local TikTok/goal/history owner. The Ledger Coupon value stays read-only;
+ * manually added Coupon revenue (code52) is kept in a separate local array
+ * and only added on top for display, never written back into the Ledger
+ * cache or the monthly archive.
  */
 final class RevenueManager {
     static final String FORMAT = "the-fool-quest-migration";
@@ -97,6 +99,66 @@ final class RevenueManager {
     JSONArray manual() throws Exception { return state.getJSONArray("manual"); }
     /** Optional field: legacy v1 backups remain loadable without migration. */
     JSONArray losses() { JSONArray value=state.optJSONArray("losses");return value==null?new JSONArray():value; }
+    /** Optional field (code52): manual Coupon revenue, separate from Ledger. */
+    JSONArray couponManual() { JSONArray value=state.optJSONArray("couponManual");return value==null?new JSONArray():value; }
+    /** A manual Coupon row the display projections can use, or null. */
+    private static JSONObject validCouponManualRow(JSONArray rows,int i){
+        try{
+            JSONObject row=rows.getJSONObject(i);
+            checkDate(row.getString("date"));
+            strictNumber(row.get("amount"),true);
+            return row;
+        }catch(Exception malformed){return null;}
+    }
+    /** Rows the display projections must exclude as unreadable. */
+    static int couponManualExcludedCount(JSONArray rows){
+        int excluded=0;
+        for(int i=0;rows!=null&&i<rows.length();i++)if(validCouponManualRow(rows,i)==null)excluded++;
+        return excluded;
+    }
+    static long couponManualSum(JSONArray rows,String month) throws Exception {
+        // Display projection: one malformed row is skipped (and counted by
+        // couponManualExcludedCount); validate() stays strict on save.
+        long total=0;
+        for(int i=0;rows!=null&&i<rows.length();i++){
+            JSONObject row=validCouponManualRow(rows,i);
+            if(row==null)continue;
+            if(row.getString("date").startsWith(month+"-"))
+                total=plus(total,strictNumber(row.get("amount"),true));
+        }
+        return total;
+    }
+    long couponManualTotal(String month) throws Exception {
+        requireMonth(month);
+        return couponManualSum(couponManual(),month);
+    }
+    /** One pass over the manual Coupon rows: totals per month. */
+    java.util.Map<String,Long> couponManualTotalsByMonth() {
+        java.util.Map<String,Long> totals=new java.util.HashMap<>();
+        JSONArray rows=couponManual();
+        for(int i=0;i<rows.length();i++){
+            JSONObject row=validCouponManualRow(rows,i);
+            if(row==null)continue;
+            try{
+                String month=row.getString("date").substring(0,7);
+                Long current=totals.get(month);
+                totals.put(month,plus(current==null?0L:current,strictNumber(row.get("amount"),true)));
+            }catch(Exception overflow){/* validated rows cannot overflow; skip defensively */}
+        }
+        return totals;
+    }
+    /** Manual Coupon total for the widget projection; -1 when unreadable. */
+    static long readCouponManual(SharedPreferences preferences,String month){
+        try {
+            JSONObject snapshot=new JSONObject(preferences.getString(KEY,"{}"));
+            JSONArray rows=snapshot.optJSONArray("couponManual");
+            if(snapshot.has("couponManual")&&rows==null)return -1;
+            return couponManualSum(rows,month);
+        }catch(Exception invalid){
+            android.util.Log.e("AruMyBest","Invalid manual Coupon revenue",invalid);
+            return -1; // Unknown is safer than displaying a wrong gain.
+        }
+    }
     static String requireCategory(String category){
         if(!"tiktok".equals(category)&&!"coupon".equals(category))
             throw new IllegalArgumentException("損失の種類が不正です");
@@ -224,15 +286,27 @@ final class RevenueManager {
         if(base<0) return -1;
         return plus(base,manualTotal(key));
     }
-    long coupon(String key) throws Exception {
+    /** Ledger-sourced Coupon value only; manual additions never enter it. */
+    long couponLedger(String key) throws Exception {
         if(key.equals(month())) {
             RevenueStore.Data d=RevenueStore.read(context);
-            if(key.equals(d.couponMonth))return d.coupon;
+            if(key.equals(d.couponMonth))return d.couponLedger;
         }
         JSONObject archived=couponHistory();
         if(archived.has(key))return archived.getLong(key);
         JSONObject old=months().optJSONObject(key);
         return old==null?-1:old.optLong("coupon",-1);
+    }
+    /**
+     * Gross Coupon revenue for display: the Ledger value plus the separate
+     * manual additions. When the Ledger value is not obtained yet, the
+     * manual part alone is the known gross (never fabricated Ledger data);
+     * with neither, the month stays unknown (-1).
+     */
+    long coupon(String key) throws Exception {
+        long ledger=couponLedger(key),manual=couponManualTotal(key);
+        if(ledger<0)return manual>0?manual:-1;
+        return plus(ledger,manual);
     }
     void setCsv(String key,long amount,String filename,int count) throws Exception {
         saveCsv(key,amount,filename,count,null,false,"");
@@ -374,6 +448,61 @@ final class RevenueManager {
             }
             if(!found)throw new IllegalArgumentException("損失履歴が見つかりません");
             candidate.put("losses",updated);
+            JSONObject old=state;state=candidate;
+            try{persistAndRender();}catch(Exception e){state=old;throw e;}
+        }
+    }
+    void addCouponManual(String date,long amount) throws Exception {
+        synchronized(BackupCoordinator.LOCK){
+            reloadConfirmed();
+            checkDate(date);safe(amount,true);
+            if(couponManual().length()>=10000)
+                throw new IllegalArgumentException("クーポン収益の手動追加履歴件数の上限です");
+            JSONObject candidate=new JSONObject(state.toString());
+            JSONArray rows=candidate.optJSONArray("couponManual");
+            if(rows==null){rows=new JSONArray();candidate.put("couponManual",rows);}
+            JSONObject row=new JSONObject();
+            row.put("id",java.util.UUID.randomUUID().toString());
+            row.put("date",date);row.put("amount",amount);
+            rows.put(row);
+            validate(candidate);
+            JSONObject old=state;state=candidate;
+            try{persistAndRender();}catch(Exception e){state=old;throw e;}
+        }
+    }
+    void updateCouponManual(String id,String date,long amount) throws Exception {
+        synchronized(BackupCoordinator.LOCK){
+            reloadConfirmed();
+            checkDate(date);safe(amount,true);
+            JSONObject candidate=new JSONObject(state.toString());
+            JSONArray rows=candidate.optJSONArray("couponManual");
+            if(rows==null)throw new IllegalArgumentException("クーポン収益の手動追加履歴が見つかりません");
+            boolean found=false;
+            for(int i=0;i<rows.length();i++){
+                JSONObject row=rows.getJSONObject(i);
+                if(id.equals(row.optString("id"))){
+                    row.put("date",date);row.put("amount",amount);
+                    found=true;break;
+                }
+            }
+            if(!found)throw new IllegalArgumentException("クーポン収益の手動追加履歴が見つかりません");
+            validate(candidate);
+            JSONObject old=state;state=candidate;
+            try{persistAndRender();}catch(Exception e){state=old;throw e;}
+        }
+    }
+    void deleteCouponManual(String id) throws Exception {
+        synchronized(BackupCoordinator.LOCK){
+            reloadConfirmed();
+            JSONObject candidate=new JSONObject(state.toString());
+            JSONArray rows=candidate.optJSONArray("couponManual"),updated=new JSONArray();
+            boolean found=false;
+            if(rows!=null)for(int i=0;i<rows.length();i++){
+                JSONObject row=rows.getJSONObject(i);
+                if(id.equals(row.optString("id")))found=true;else updated.put(row);
+            }
+            if(!found)throw new IllegalArgumentException("クーポン収益の手動追加履歴が見つかりません");
+            candidate.put("couponManual",updated);
             JSONObject old=state;state=candidate;
             try{persistAndRender();}catch(Exception e){state=old;throw e;}
         }
@@ -547,6 +676,34 @@ final class RevenueManager {
                 String id=row.getString("id");
                 if(id.isEmpty()||id.length()>100||!lossIds.add(id))
                     throw new IllegalArgumentException("損失履歴IDが不正です");
+            }
+        }
+        JSONArray couponManual=root.optJSONArray("couponManual");
+        if(root.has("couponManual")&&couponManual==null)
+            throw new IllegalArgumentException("クーポン収益の手動追加履歴が不正です");
+        java.util.Map<String,Long> couponManualByMonth=new java.util.HashMap<>();
+        if(couponManual!=null){
+            if(couponManual.length()>10000)
+                throw new IllegalArgumentException("クーポン収益の手動追加履歴が多すぎます");
+            java.util.HashSet<String> couponManualIds=new java.util.HashSet<>();
+            for(int i=0;i<couponManual.length();i++){
+                JSONObject row=couponManual.getJSONObject(i);
+                String date=row.getString("date");
+                checkDate(date);
+                long amount=strictNumber(row.get("amount"),true);
+                String month=date.substring(0,7);
+                couponManualByMonth.put(month,
+                    plus(couponManualByMonth.getOrDefault(month,0L),amount));
+                String id=row.getString("id");
+                if(id.isEmpty()||id.length()>100||!couponManualIds.add(id))
+                    throw new IllegalArgumentException("クーポン収益の手動追加履歴IDが不正です");
+            }
+            // The display gross (Ledger value recorded in months, when
+            // present, plus manual additions) must stay projectable.
+            for(java.util.Map.Entry<String,Long> entry:couponManualByMonth.entrySet()){
+                JSONObject base=months.optJSONObject(entry.getKey());
+                if(base!=null&&base.has("coupon"))
+                    plus(strictNumber(base.get("coupon"),false),entry.getValue());
             }
         }
         JSONObject goals=root.getJSONObject("goals");
