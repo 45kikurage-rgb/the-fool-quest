@@ -303,7 +303,7 @@
   "lossUpdate": "Manual adjustment (収支修正) per Coupon/TikTok with 増やす (add revenue) / 減らす (record loss) by date; coupon manual revenue is kept separate from the Ledger value and added to the display; gross sources are preserved and losses are subtracted once",
   "lossDisplay": "Combined daily losses shown in red at the top-right of the date band on two lines (label over amount), on loss days only; daily and monthly totals are net of losses",
   "upgradeTestRunId": 49692625270,
-  "publicationStatus": "PUBLISHING_PENDING_VERIFICATION",
+  "publicationStatus": "PUBLISHED_VERIFIED",
   "displayName": "Aruno-Result",
   "releaseStatus": "COUPON_MANUAL_ADJUSTMENT_PHYSICAL_PENDING",
   "updateRecommended": false,
@@ -351,5 +351,41 @@
   "releaseEvidence": "aruno-result-code52-release-evidence.json",
   "launcherBackground": "#FFFFFF",
   "launcherArtworkUnchanged": true,
-  "launcherIconResource": "@drawable/zz_aruno_launcher_white"
+  "launcherIconResource": "@drawable/zz_aruno_launcher_white",
+  "publicVerification": {
+    "versionCode": 52,
+    "versionName": "0.1.51",
+    "sourceCommit": "c91323b5060bb93597ca82936c9a5db0a1197d90",
+    "releaseCommit": "f931ed1f633d602816b1bf10fd92b0987a3ca078",
+    "sha256": "cca8a7a6b6bcbb3167c43911cbe1b47597539629d0b8a927ba51d078b8586586",
+    "size": 1453719,
+    "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730",
+    "verifiedAt": "2026-12-16T01:52:52Z",
+    "origins": [
+      {
+        "origin": "https://the-fool-quest.45kikurage.workers.dev",
+        "http": 200,
+        "pageVersion": 52,
+        "manifestVersion": 52,
+        "apkSha256": "cca8a7a6b6bcbb3167c43911cbe1b47597539629d0b8a927ba51d078b8586586",
+        "apkBytes": 1453719,
+        "certificateMatches": true,
+        "certificateVerification": "Public bytes exactly equal the existing-certificate signed APK verified against the ops signing receipt in run49692625270.",
+        "previousCode51Retained": true
+      },
+      {
+        "origin": "https://45kikurage-rgb.github.io/the-fool-quest",
+        "http": 200,
+        "pageVersion": 52,
+        "manifestVersion": 52,
+        "apkSha256": "cca8a7a6b6bcbb3167c43911cbe1b47597539629d0b8a927ba51d078b8586586",
+        "apkBytes": 1453719,
+        "certificateMatches": true,
+        "certificateVerification": "Public bytes exactly equal the existing-certificate signed APK verified against the ops signing receipt in run49692625270.",
+        "previousCode51Retained": true
+      }
+    ],
+    "physicalDeviceVerified": false,
+    "formalOperationConfirmed": false
+  }
 }

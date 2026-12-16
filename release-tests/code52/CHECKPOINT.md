@@ -1,6 +1,6 @@
 # Aruno-Result code52 checkpoint
 
-Status: PUBLISHING_PENDING_VERIFICATION
+Status: PUBLISHED_VERIFIED
 Target: versionCode 52 / versionName 0.1.51
 Change: coupon revenue can now be added manually, and the management
 screen is reorganized. The screen shows Total (with today's target =
@@ -63,7 +63,7 @@ cca8a7a6b6bcbb3167c43911cbe1b47597539629d0b8a927ba51d078b8586586,
 1,453,719 bytes, certificate unchanged
 (8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730).
 Source commit c91323b5060bb93597ca82936c9a5db0a1197d90 (PR #73 merge).
-Publication metadata is registered in the publication PR.
+Publication metadata is registered in the publication PR. Publication completed: PR #74 merged to main as f931ed1f633d602816b1bf10fd92b0987a3ca078. Both origins (Cloudflare Workers and GitHub Pages) were re-fetched and serve code52 with the identical APK SHA-256 and bytes; the code51 APK is retained. Details are recorded in releases/aruno-result-code52-release-evidence.json.
 Pixel 10 physical acceptance remains separate and unconfirmed.
 
 ## Remaining gates

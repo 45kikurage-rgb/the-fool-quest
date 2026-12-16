@@ -1,6 +1,6 @@
 # Aruno-Result 署名・更新台帳 CURRENT
 
-更新日：2026-11-30（日本時間）。秘密の値は記載しない。ソース・試験・配布・実機を分ける。
+更新日：2026-12-16（日本時間）。秘密の値は記載しない。ソース・試験・配布・実機を分ける。
 
 | 項目 | 現行値 |
 |---|---|
@@ -21,16 +21,25 @@
 | backup暗号文 SHA-256 | 38bc420fac1555130c16b89b2ee2700252e7b9e1c3a29b5f8c54b5e71cad673d |
 | 復号情報の管理 | opsの既存GitHub Actions Secret ARUNO_SIGNING_ROOTS_JSON と config/signing-recovery.json。値は非公開・暗号文と別管理 |
 | アクセス方法 | GitHub接続で固定repo/commit/path/blobを確認。権限のあるopsの既存署名runnerだけで復元し、別runnerの両経路検証後に署名 |
-| 署名経路 | ops .github/workflows/aruno-result-code51-existing-signature.yml（版ごとに用意）、projects/github-signing/trial_candidate.py |
-| 最終独立復元試験 | 2026-11-30（日本時間）。run46363708785、別runnerで主/backup両成功（署名レシートで確認） |
+| 署名経路 | ops .github/workflows/aruno-result-code52-existing-signature.yml（版ごとに用意）、projects/github-signing/trial_candidate.py |
+| 最終独立復元試験 | 2026-12-16（日本時間）。run49692625270、別runnerで主/backup両成功（署名レシートで確認） |
 | 鍵の置換・新規作成 | なし |
 | 実機確認 | Pixel 10未接続。未確認 |
 
 主/backupは独立repo・別runnerで検証するが、GitHubサービス全体から独立した災害復旧を新たに証明したものではない。外部保管コピーや復号情報の外部UIからの再取得は今回未実施。
 
-最新のAPK・ソースcommit・versionCode・APK SHA-256・証明書・試験run・配布URL・公開後照合は [code51更新記録](releases/aruno-result-code51-release-evidence.json) と [配布manifest](releases/manifest.json) を参照。これらの状態を最優先し、候補作成を公開済みと扱わない。
+最新のAPK・ソースcommit・versionCode・APK SHA-256・証明書・試験run・配布URL・公開後照合は [code52更新記録](releases/aruno-result-code52-release-evidence.json) と [配布manifest](releases/manifest.json) を参照。これらの状態を最優先し、候補作成を公開済みと扱わない。
 
 旧package com.aruno.foolquest.widget の鍵・証明書は別系列。流用・統合・新鍵への置換・アンインストールによる更新回避はしない。新しいチャットも、統括CURRENTとこの台帳・最新のrelease証拠を読み、GitHub接続とCI操作権限を確認して引き継ぐ。Library/利用者PCを通常の鍵取得元として必須にしない。
+
+## code52 クーポン収益の手動追加・管理画面整理（2026-12-16 日本時間）
+
+- source `c91323b5060bb93597ca82936c9a5db0a1197d90` / v0.1.51 / code52 / 1,453,719 bytes。
+- APK SHA-256 `cca8a7a6b6bcbb3167c43911cbe1b47597539629d0b8a927ba51d078b8586586`。既存package・証明書を保持。
+- クーポン収益の手動追加（couponManual、台帳値とは別枠保持・表示加算・履歴編集・バックアップ後方互換）と管理画面整理（Total→Coupon→TikTok、Totalの今日までの目標、更新2列の段そろえ、収支修正の増やす/減らす、収支修正の履歴）。
+- CI run49440886556：checks・native-android17成功。署名・独立主/backup復元・正式code51→52上書き（UID・42項目保持・再起動）はops run49692625270で成功（検証側のエミュレータ過負荷・スクロール終端等の修正を経てr5で合格、製品欠陥ではない）。
+- 本番公開・両配布元のHTTP200、code52、APKの全SHA-256・サイズ・既存署名との同一バイト、前code51保持を確認。公開merge `f931ed1f633d602816b1bf10fd92b0987a3ca078`（PR #74）。Pixel10実機と正式運用開始は未確認。
+- PRのCloudflareプレビュービルド（Workers Builds）は失敗したが必須チェックではなく、マージと本番デプロイは正常完了。
 
 ## code51 フォント統一・軽量化と保存分離（2026-11-30 日本時間）
 
