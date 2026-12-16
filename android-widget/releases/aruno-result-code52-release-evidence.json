@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "applicationId": "com.aruno.foolquest.widget.next",
+  "version": "0.1.51",
+  "versionCode": 52,
+  "sourceCommit": "c91323b5060bb93597ca82936c9a5db0a1197d90",
+  "testCommit": "c91323b5060bb93597ca82936c9a5db0a1197d90",
+  "apkSha256": "cca8a7a6b6bcbb3167c43911cbe1b47597539629d0b8a927ba51d078b8586586",
+  "apkBytes": 1453719,
+  "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730",
+  "signingReceipt": {
+    "apk_sha256": "cca8a7a6b6bcbb3167c43911cbe1b47597539629d0b8a927ba51d078b8586586",
+    "app_id": "foolquest-widget-next",
+    "certificate_sha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730",
+    "device_verified": false,
+    "existing_key": true,
+    "package": "com.aruno.foolquest.widget.next",
+    "production_release": false,
+    "published": false,
+    "run_id": "49692625270",
+    "schema": 1,
+    "source_commit": "c91323b5060bb93597ca82936c9a5db0a1197d90",
+    "source_repository": "45kikurage-rgb/the-fool-quest",
+    "trial_signed": true,
+    "unsigned_sha256": "2d46b2e6843216fa0ebbfad2f0e4164a34650079091eaf60a65820adcdfe3940",
+    "version_code": 52,
+    "version_name": "0.1.51",
+    "workflow_commit": "369ca3f777964d2f68eadaa05b8ac9531d40696a"
+  },
+  "signingReceiptNote": "Pre-publication signing receipt; later publication is tracked independently.",
+  "softwareChecks": {
+    "hostAndExtendedSuites": {
+      "result": "pass",
+      "detail": "Local fast suite, node suite, full build (0.1.51), android test APK generation, BackupFormatTest (21 checks) and four python fault-injection suites passed; RevenueHttpTest socket part cannot run in the local sandbox and passed in CI instead"
+    },
+    "nativeAndroid17": {
+      "run": 49440886556,
+      "result": "checks job success; native-android17 job success"
+    },
+    "officialUpgrade": {
+      "run": 49692625270,
+      "fromCode": 51,
+      "toCode": 52,
+      "api": 37,
+      "uidPreserved": true,
+      "reboot": "PASS",
+      "dataPreservation": "PASS_DISPOSABLE_EMULATOR"
+    },
+    "independentRestore": {
+      "run": 49692625270,
+      "primary": "success",
+      "backup": "success"
+    },
+    "signedPayloadMatches": {
+      "passed": true,
+      "signingBuildUnsignedSha256": "2d46b2e6843216fa0ebbfad2f0e4164a34650079091eaf60a65820adcdfe3940"
+    }
+  },
+  "changes": [
+    "クーポン収益の手動追加（couponManual）を追加。中央台帳の値は書き換えず別枠保持し、月合計・日別・カレンダー・ウィジェット・目標進捗に加算。台帳再取得で消えたり二重計上したりしない。",
+    "管理画面を整理: Total（今日までの目標=Coupon分+TikTok分）→更新2列（Coupon左/TikTok右、段そろえ）→収支修正（Coupon/TikTok、＋増やす/－減らす）→収支修正の履歴・月間目標→設定。",
+    "収支修正の履歴で編集・削除可能。バックアップに含め、旧バックアップ（項目なし）も復元可能。",
+    "package・既存署名・保存形式の互換は維持（couponManualは任意項目、読込時に空配列を自動追加しない）。"
+  ],
+  "publicationStatus": "PUBLISHING_PENDING_VERIFICATION",
+  "distributionUrls": [
+    "https://the-fool-quest.45kikurage.workers.dev/widget-download.html",
+    "https://45kikurage-rgb.github.io/the-fool-quest/widget-download.html"
+  ],
+  "apkUrls": [
+    "https://the-fool-quest.45kikurage.workers.dev/android-widget/releases/aruno-result-0.1.51.apk",
+    "https://45kikurage-rgb.github.io/the-fool-quest/android-widget/releases/aruno-result-0.1.51.apk"
+  ],
+  "physicalDeviceVerified": false,
+  "formalOperationConfirmed": false,
+  "historicalDataLoss": "code32 cause remains undetermined; previously lost physical-device data is not claimed recovered.",
+  "transferMethod": "Existing signed artifact registered in the publication PR was verified byte-identical to the ops signing receipt (run 49692625270) by SHA-256 and Git blob; no rebuild or re-signing."
+}
