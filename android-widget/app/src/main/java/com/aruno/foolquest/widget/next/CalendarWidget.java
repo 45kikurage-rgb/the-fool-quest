@@ -104,7 +104,7 @@ public class CalendarWidget extends AppWidgetProvider {
             Bundle options=manager.getAppWidgetOptions(id);
             RemoteViews views;
             if(combined){
-                RevenueStore.Data revenue=RevenueStore.read(c);
+                RevenueStore.Data revenue=RevenueStore.read(c,month);
                 DisplaySettings settings=DisplaySettings.load(RevenueStore.prefs(c));
                 views=RevenueWidget.sizedViews(c,options,CombinedWidget.MIN_HEIGHT,460,
                     (w,h)->CombinedWidget.buildViews(c,id,month,filter,summary,data,now,revenue,settings,w,h));
@@ -408,13 +408,11 @@ public class CalendarWidget extends AppWidgetProvider {
         String title=month.substring(0,4)+"年"+Integer.parseInt(month.substring(5))+"月\u3000";
         String[] amounts=new String[3];
         for(int i=0;i<3;i++)amounts[i]=CalendarAmountFormatter.monthNet(data.totals[i],data.totalKnown[i]||data.totals[i]>=0);
-        DisplaySettings positions=DisplaySettings.load(RevenueStore.prefs(c));
         String summaryLabel=SUMMARY_LABELS[summary];
         String summaryAmount=amounts[summary];
         float density=c.getResources().getDisplayMetrics().density;
-        RemoteViews paintProbe=new RemoteViews(c.getPackageName(),R.layout.header_alignment_probe42);
-        paintProbe.setTextViewTextSize(R.id.calendar_alignment_probe,TypedValue.COMPLEX_UNIT_DIP,headerSize);
-        Paint headerMeasure=new Paint(((android.widget.TextView)paintProbe.apply(c,null)).getPaint());
+        Paint headerMeasure=new Paint(Paint.ANTI_ALIAS_FLAG);
+        headerMeasure.setTypeface(c.getResources().getFont(R.font.aru_widget_rounded));
         headerMeasure.setTextScaleX(1f);headerMeasure.setTextSize(headerSize*density);
         // Match the actual pixel padding in widget_calendar.xml: root 4dp on
         // each side, row 1px, title 3dp, and amount 4dp + 2dp. Reserve 16dp
@@ -442,9 +440,9 @@ public class CalendarWidget extends AppWidgetProvider {
         titleWidth=headerMeasure.measureText(title);
         labelWidth=0;
         for(String label:SUMMARY_LABELS)labelWidth=Math.max(labelWidth,headerMeasure.measureText(label));
-        headerText(c,rv,R.id.calendar_title,title,headerSize,headerScale,headerMeasure,positions.calendarHeaderMonthAlign);
-        headerText(c,rv,R.id.calendar_summary_label,summaryLabel,headerSize,headerScale,headerMeasure,positions.calendarHeaderCategoryAlign);
-        headerText(c,rv,R.id.calendar_summary_amount,summaryAmount,headerSize,headerScale,headerMeasure,positions.calendarHeaderAmountAlign);
+        headerText(rv,R.id.calendar_title,title,headerSize,headerScale);
+        headerText(rv,R.id.calendar_summary_label,summaryLabel,headerSize,headerScale);
+        headerText(rv,R.id.calendar_summary_amount,summaryAmount,headerSize,headerScale);
         rv.setInt(R.id.calendar_title,"setWidth",(int)Math.ceil(titleWidth)+titlePaddingPx+2);
         // Fix the amount column to seven digits plus yen/separators. The label
         // fills the remaining width and ends at the same boundary for every
@@ -458,43 +456,25 @@ public class CalendarWidget extends AppWidgetProvider {
         rv.setContentDescription(R.id.calendar_summary,summaryLabel+" "+summaryAmount);
         rv.setOnClickPendingIntent(R.id.calendar_summary,cycle(c,id));
     }
-    private static void headerText(Context c,RemoteViews views,int id,String text,float size,float scale,Paint paint,int position){
+    /**
+     * Baseline alignment (code53 §8): all three header fields share the
+     * same text size and line box with center gravity, and the layouts
+     * are baselineAligned, so the glyphs sit on one baseline. No ink
+     * measurement, no translation correction, no per-field setting.
+     * translationY is explicitly cleared so a view recycled from code52
+     * cannot keep its old ink offset.
+     */
+    private static void headerText(RemoteViews views,int id,String text,float size,float scale){
         views.setBoolean(id,"setSingleLine",false);
         views.setInt(id,"setLines",1);
         views.setTextViewText(id,text);
         views.setTextViewTextSize(id,TypedValue.COMPLEX_UNIT_DIP,size);
         views.setFloat(id,"setTextScaleX",scale);
-        int vertical=position==0?android.view.Gravity.TOP:position==1?android.view.Gravity.BOTTOM:android.view.Gravity.CENTER_VERTICAL;
-        views.setInt(id,"setGravity",(id==R.id.calendar_title?android.view.Gravity.START:android.view.Gravity.END)|vertical);
-        // Native glyph raster bounds, rather than font/line boxes, define the
-        // selected edge/center. Cache these tiny measurements; no bitmap is sent
-        // in a partial RemoteViews update or retained in the system widget cache.
-        String key=position+":"+Float.floatToIntBits(paint.getTextSize())+":"+Float.floatToIntBits(scale)+":"+c.getResources().getDisplayMetrics().densityDpi+":"+text;
-        Float cached=headerOffsets.get(key);
-        if(cached!=null){views.setFloat(id,"setTranslationY",cached);return;}
-        RemoteViews probeViews=new RemoteViews(c.getPackageName(),R.layout.header_alignment_probe42);
-        probeViews.setTextViewText(R.id.calendar_alignment_probe,text);
-        android.widget.TextView probe=(android.widget.TextView)probeViews.apply(c,null);
-        probe.setTypeface(paint.getTypeface());probe.setIncludeFontPadding(false);
-        if(android.os.Build.VERSION.SDK_INT>=28)probe.setFallbackLineSpacing(false);
-        probe.setElegantTextHeight(false);probe.setSingleLine(false);probe.setHorizontallyScrolling(false);probe.setEllipsize(android.text.TextUtils.TruncateAt.END);probe.setLines(1);probe.setPadding(0,0,0,0);
-        probe.setTextColor(android.graphics.Color.WHITE);probe.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        probe.setTextSize(TypedValue.COMPLEX_UNIT_PX,paint.getTextSize());probe.setTextScaleX(scale);
-        probe.setGravity(android.view.Gravity.START|vertical);probe.setText(text);
-        int height=Math.round(38*c.getResources().getDisplayMetrics().density);
-        int width=Math.max(1,(int)Math.ceil(paint.measureText(text))+4);
-        probe.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
-        probe.layout(0,0,width,height);
-        android.graphics.Bitmap raster=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
-        probe.draw(new android.graphics.Canvas(raster));
-        int top=height,bottom=-1;int[] pixels=new int[width*height];raster.getPixels(pixels,0,width,0,0,width,height);
-        for(int y=0;y<height;y++)for(int x=0;x<width;x++)if((pixels[y*width+x]>>>24)>=160){top=Math.min(top,y);bottom=Math.max(bottom,y);}
-        raster.recycle();
-        float offset=0;
-        if(bottom>=top){float inkHeight=bottom-top+1;offset=(position==0?0:position==1?height-inkHeight:(height-inkHeight)/2f)-top;}
-        headerOffsets.put(key,offset);views.setFloat(id,"setTranslationY",offset);
+        views.setInt(id,"setGravity",
+            (id==R.id.calendar_title?android.view.Gravity.START:android.view.Gravity.END)
+            |android.view.Gravity.CENTER_VERTICAL);
+        views.setFloat(id,"setTranslationY",0f);
     }
-    private static final android.util.LruCache<String,Float> headerOffsets=new android.util.LruCache<>(96);
     // Item 4-3: the measured ink ratio depends on more than the fake-bold
     // flag it was originally keyed by. Density, the system font scale, the
     // paint's text size (which carries the user's daily-total scale) and

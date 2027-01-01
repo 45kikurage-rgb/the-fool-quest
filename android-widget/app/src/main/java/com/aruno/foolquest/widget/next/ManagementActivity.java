@@ -35,7 +35,7 @@ import java.util.Locale;
 /** Offline-capable native revenue management; Ledger Coupon stays read-only,
  * manual Coupon revenue is a separate local addition (code52). */
 public final class ManagementActivity extends Activity {
-    private static final int OPEN_CSV=1, OPEN_MIGRATION=2, SAVE_BACKUP=3;
+    private static final int OPEN_CSV=1, OPEN_MIGRATION=2, SAVE_BACKUP=3, SAVE_CANONICAL=4, OPEN_CANONICAL=5;
     static final String EXTRA_WIDGET_TAP="com.aruno.foolquest.widget.next.OPEN_REVENUE";
     static PendingIntent tapIntent(Context context) {
         Intent intent=new Intent(context,ManagementActivity.class)
@@ -198,17 +198,24 @@ public final class ManagementActivity extends Activity {
     private void showHome() throws Exception {
         screen(getString(R.string.app_name));showingHome=true;
         String month=model.month();
-        long tiktok=model.tiktok(month),coupon=model.coupon(month);
-        long tLoss=model.lossTotal(month,"tiktok"),cLoss=model.lossTotal(month,"coupon");
-        long tNet=model.netTikTok(month),cNet=model.netCoupon(month);
-        long total=RevenueMath.netTotal(tNet,cNet);
+        // One extraction result for the whole home screen (§5).
+        MonthSummary summary=model.summary(month);
+        long tiktok=summary.tiktokGross,coupon=summary.couponGross;
+        long tLoss=summary.tiktokLoss,cLoss=summary.couponLoss;
+        long total=summary.totalNet;
         long tg=model.goal("tiktok"),cg=model.goal("coupon");
+        long goalTotal;
+        try{goalTotal=CanonicalState.plus(tg,cg);}
+        catch(IllegalArgumentException overflow){goalTotal=CanonicalState.MAX;}
         long now=System.currentTimeMillis();
         long cTarget=RevenueMath.targetThroughToday(month,cg,now);
         long tTarget=RevenueMath.targetThroughToday(month,tg,now);
         heading(month+" 収益");
-        content.addView(text("Total   "+netMoney(total)+" / "+money(tg+cg),19));
-        long gross=(tiktok<0||coupon<0)?-1:tiktok+coupon;
+        content.addView(text("Total   "+netMoney(total)+" / "+money(goalTotal),19));
+        long gross;
+        if(tiktok<0||coupon<0)gross=-1;
+        else try{gross=CanonicalState.plus(tiktok,coupon);}
+        catch(IllegalArgumentException overflow){gross=-1;}
         info("収益 "+money(gross)+" − 損失 "+money(tLoss+cLoss));
         TextView totalTarget=text("今日までの目標（"+RevenueMath.date("M/d",now)+"） "
             +money(cTarget<0||tTarget<0?-1:cTarget+tTarget),13);
@@ -240,6 +247,7 @@ public final class ManagementActivity extends Activity {
         columnButton(tiktokCol,"CSV取得",this::showCsvAcquire,false);
         columnButton(tiktokCol,"CSV読込",()->pick("text/*",OPEN_CSV),false);
         status=text(RevenueUpdate.busy()?"更新中（正常値は維持）":"",13);content.addView(status);
+        info(ResultCache.statusText(this));
 
         long couponManual=model.couponManualTotal(month);
         if(couponManual>0){
@@ -252,10 +260,8 @@ public final class ManagementActivity extends Activity {
             info("Couponの台帳取得分は未取得です。手動追加分のみ表示しています。");
         if(tiktok<0)info("TikTokは未登録です。CSVまたはサイトの旧データを取り込んでください。");
         info("ウィジェットは同じ端末内の収益・目標を表示します。Couponの台帳取得分は中央管理台帳の読取専用で、手動追加分は別に加算します。");
-        int excludedLosses=RevenueManager.lossExcludedCount(model.losses());
-        if(excludedLosses>0)info("読み取れなかった損失データが"+excludedLosses+"件あります。表示から除外しています。");
-        int excludedCouponManual=RevenueManager.couponManualExcludedCount(model.couponManual());
-        if(excludedCouponManual>0)info("読み取れなかったクーポン収益の手動追加データが"+excludedCouponManual+"件あります。表示から除外しています。");
+        int excludedRows=summary.excludedRows;
+        if(excludedRows>0)info("読み取れなかった記録が"+excludedRows+"件あります。表示から除外しています。");
         String renderFailure=RenderStatus.latest(this);
         if(!renderFailure.isEmpty())info(renderFailure);
 
@@ -272,6 +278,7 @@ public final class ManagementActivity extends Activity {
         section("設定");
         settingRow("表示設定・進捗ゲージ",()->startActivity(new Intent(this,SettingsActivity.class)));
         settingRow("クーポン日別の接続設定",this::showCouponDailyConnection);
+        settingRow("正本（中央台帳）の接続・移行",this::showCanonical);
         settingRow("バックアップ・復元",this::showBackupMenu);
         if(!BackupCoordinator.get(this).meta.getString("error","").isEmpty() || BackupCoordinator.get(this).meta.getString("tree","").isEmpty()){
             info(BackupCoordinator.get(this).status());
@@ -342,14 +349,21 @@ public final class ManagementActivity extends Activity {
         if(result!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();
         execute(()->{
-            if(request==SAVE_BACKUP) {
+            if(request==SAVE_CANONICAL) {
+                try(OutputStream stream=getContentResolver().openOutputStream(uri)) {
+                    if(stream==null)throw new IllegalArgumentException("出力先が開けません");
+                    stream.write(CanonicalExport.encode(model.state(),System.currentTimeMillis())
+                        .getBytes(StandardCharsets.UTF_8));
+                }
+                alert("書き出し完了","正本JSONを保存しました。鍵は含まれていません。");
+            }else if(request==SAVE_BACKUP) {
                 try(OutputStream stream=getContentResolver().openOutputStream(uri)) {
                     if(stream==null)throw new IllegalArgumentException("出力先が開けません");
                     stream.write(model.backup().getBytes(StandardCharsets.UTF_8));
                 }
                 alert("バックアップ完了","ファイルを保存しました。既存サイトの記録は変更していません。");
             }else {
-                byte[] input=readLimited(uri,request==OPEN_CSV?4_000_000:2_000_000);
+                byte[] input=readLimited(uri,request==OPEN_CSV||request==OPEN_CANONICAL?4_000_000:2_000_000);
                 if(request==OPEN_CSV) {
                     VatonRevenueCsv.CsvResult parsed=VatonRevenueCsv.parseCsv(input);
                     String name=uri.getLastPathSegment();
@@ -375,6 +389,17 @@ public final class ManagementActivity extends Activity {
                         }));
                     if(parsed.datesComplete)confirm.setView(acquired);
                     BundledFont.applyDialog(confirm.show());
+                } else if(request==OPEN_CANONICAL) {
+                    JSONObject imported=CanonicalExport.decode(decodeUtf8(input));
+                    BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("正本JSONの読込")
+                        .setMessage(CanonicalExport.summary(imported)
+                            +"\n\n現在の正本をこの内容で置き換えます。置き換え前の状態は世代履歴に残ります。")
+                        .setNegativeButton("キャンセル",null)
+                        .setPositiveButton("置き換える",(d,w)->execute(()->{
+                            BackupCoordinator.get(this).capture("safety",true);
+                            model.replaceCanonical(imported);showHome();
+                            alert("読込完了","正本を置き換えました。未送信の場合は自動で再送します。");
+                        })).show());
                 } else if(request==OPEN_MIGRATION) {
                     String json=decodeUtf8(input);
                     JSONObject payload=new JSONObject(json);
@@ -499,7 +524,9 @@ public final class ManagementActivity extends Activity {
         TextView cell=new TextView(this);
         cell.setText(label);
         cell.setTextColor(0xfff6f6f6);
-        cell.setSingleLine(true);
+        // Aggregate labels carry the unknown-month note on a second
+        // line so it cannot clip inside the narrow label column.
+        cell.setSingleLine(!label.contains("\n"));
         cell.setGravity((position==0?Gravity.START:Gravity.END)|Gravity.CENTER_VERTICAL);
         cell.setPadding(dp(position==0?4:2),dp(3),dp(position==0?1:3),dp(3));
         // Every cell uses the bundled font, not only header/total rows
@@ -534,72 +561,32 @@ public final class ManagementActivity extends Activity {
         screen("収支修正の履歴");
         action("← 管理トップへ",this::showHome);
         info("単位：円　損失控除後の収支を表示。月を押すと増やす／減らすの編集・削除ができます。");
-        // Present all known source months, including Coupon-only archived months.
-        List<String> months=new ArrayList<>();
-        for(Iterator<String> it=model.months().keys();it.hasNext();)months.add(it.next());
-        for(String m:model.archivedCouponMonths())if(!months.contains(m))months.add(m);
-        JSONArray lossRows=model.losses();
-        for(int i=0;i<lossRows.length();i++){
-            String m=lossRows.getJSONObject(i).getString("date").substring(0,7);
-            if(!months.contains(m))months.add(m);
-        }
-        JSONArray couponManualRows=model.couponManual();
-        for(int i=0;i<couponManualRows.length();i++){
-            String m=couponManualRows.getJSONObject(i).getString("date").substring(0,7);
-            if(!months.contains(m))months.add(m);
-        }
-        if(!months.contains(model.month()))months.add(model.month());
-        Collections.sort(months,Collections.reverseOrder());
-        long allTikTok=0,allCoupon=0;
-        java.util.Map<String,long[]> years=new java.util.LinkedHashMap<>();
-        java.util.Map<String,long[]> monthValues=new java.util.LinkedHashMap<>();
-        // Aggregate the manual and loss rows once, not once per month (2-3).
-        java.util.Map<String,Long> manualTotals=model.manualTotals();
-        java.util.Map<String,long[]> lossTotals=model.lossTotalsByMonth();
-        for(String month:months){
-            long csv=model.csvBase(month);
-            long gross=csv<0?-1:RevenueManager.plus(csv,manualTotals.getOrDefault(month,0L));
-            long[] monthLosses=lossTotals.get(month);
-            long t=RevenueMath.net(gross,monthLosses==null?0:monthLosses[0]);
-            long c=RevenueMath.net(model.coupon(month),monthLosses==null?0:monthLosses[1]);
-            monthValues.put(month,new long[]{t,c});
-            String year=month.substring(0,4);
-            long[] totals=years.get(year);
-            if(totals==null){totals=new long[2];years.put(year,totals);}
-            if(t!=RevenueMath.UNKNOWN){totals[0]=RevenueMath.netTotal(totals[0],t);allTikTok=RevenueMath.netTotal(allTikTok,t);}
-            if(c!=RevenueMath.UNKNOWN){totals[1]=RevenueMath.netTotal(totals[1],c);allCoupon=RevenueMath.netTotal(allCoupon,c);}
-        }
-        // The entire table uses the same four columns and narrow borders as the former site.
+        // One extraction (MonthSummary) and one row builder (HistoryRows)
+        // for all-period, year and month rows alike (code53 §5/§7).
+        List<MonthSummary> summaries=new ArrayList<>();
+        for(String month:MonthSummary.knownMonths(model.state(),model.month()))
+            summaries.add(model.summary(month));
         LinearLayout table=new LinearLayout(this);
         table.setOrientation(LinearLayout.VERTICAL);
         table.setBackgroundColor(0xff090909);
         content.addView(table,new LinearLayout.LayoutParams(-1,-2));
-        historyRow(table,new String[]{"","合計","Coupon","TikTok"},true,true,"収益履歴の項目",null);
-        historyRow(table,new String[]{"全期間",tableAmount(RevenueMath.netTotal(allTikTok,allCoupon)),tableAmount(allCoupon),tableAmount(allTikTok)},
-            false,true,"全期間収益",null);
-        for(java.util.Map.Entry<String,long[]> year:years.entrySet()) {
-            String y=year.getKey();long[] values=year.getValue();
-            historyRow(table,new String[]{y+"年",tableAmount(RevenueMath.netTotal(values[0],values[1])),
-                tableAmount(values[0]),tableAmount(values[1])},false,true,y+"年収益",null);
-            for(String m:months){
-                if(!m.startsWith(y+"-"))continue;
-                long[] numbers=monthValues.get(m);
-                long total=RevenueMath.netTotal(numbers[0],numbers[1]);
-                if(total==RevenueMath.UNKNOWN)
-                    total=numbers[0]!=RevenueMath.UNKNOWN?numbers[0]:numbers[1];
-                String label=String.valueOf(Integer.parseInt(m.substring(5)))+"月";
-                historyRow(table,new String[]{label,tableAmount(total),tableAmount(numbers[1]),tableAmount(numbers[0])},
-                    false,false,m+"収益",()->showMonthDetails(m));
-            }
+        historyRow(table,HistoryRows.HEADER,true,true,"収益履歴の項目",null);
+        for(HistoryRows.Row row:HistoryRows.build(summaries)){
+            String[] cells=row.cells();
+            if(row.month==null&&row.unknownMonths>0)cells[0]=row.label+"\n"+row.unknownNote();
+            Task tap=row.month==null?null:()->showMonthDetails(row.month);
+            historyRow(table,cells,false,row.strong,
+                (row.month==null?row.label:row.month)+"収益"+row.unknownNote(),tap);
         }
     }
     private void showMonthDetails(String month) throws Exception {
         screen(month+" 収益");
         action("← 収支修正の履歴へ",this::showHistory);
-        content.addView(text("Coupon："+netMoney(model.netCoupon(month))+
-            "（損失 "+money(model.lossTotal(month,"coupon"))+"）",18));
-        content.addView(text("TikTok："+netMoney(model.netTikTok(month))+
-            "（損失 "+money(model.lossTotal(month,"tiktok"))+"）",18));
+        MonthSummary summary=model.summary(month);
+        content.addView(text("Coupon："+netMoney(summary.couponNet)+
+            "（損失 "+money(summary.couponLoss)+"）",18));
+        content.addView(text("TikTok："+netMoney(summary.tiktokNet)+
+            "（損失 "+money(summary.tiktokLoss)+"）",18));
         heading("Coupon　増やす");
         JSONArray couponRows=model.couponManual();
         boolean foundCoupon=false;
@@ -711,5 +698,167 @@ public final class ManagementActivity extends Activity {
                 model.updateManual(id,date.getText().toString(),RevenueManager.parseAmount(value.getText().toString(),true));
                 showMonthDetails(month);
             })).show());
+    }
+
+    // ---- Canonical store (code53 §3-4, §9) ----
+    private void showCanonical() throws Exception {
+        screen("正本（中央台帳）");
+        action("← 収益管理へ戻る",this::showHome);
+        info(ResultCache.statusText(this));
+        info("収益の正本は中央台帳に置きます。表示は端末内の控えから描くため、オフラインでも見られます。変更は未送信として保持し、自動で再送します。");
+        action(ResultToken.isSet(this)?"接続キーを変更する":"接続キーを入力する",this::showResultToken);
+        action("正本を取得・未送信を再送する",()->{
+            if(!ResultToken.isSet(this)){alert("接続キー未設定","先に接続キーを入力してください。");return;}
+            if(status!=null)status.setText("同期中…");
+            ResultCache.requestSync(this,(state,message)->runOnUiThread(()->execute(()->{
+                showCanonical();
+                alert("同期結果","ok".equals(state)?"正本と同期しました。"
+                    :"unmigrated".equals(state)?"正本はまだ未移行です。「移行を確認する」から照合してください。"
+                    :message.isEmpty()?"同期できませんでした。未送信の変更は保持しています。":message);
+            })));
+        });
+        action("移行を確認する",this::checkMigration);
+        heading("書き出し・読込");
+        action("正本JSONをコピーする",()->{
+            String json=CanonicalExport.encode(model.state(),System.currentTimeMillis());
+            android.content.ClipboardManager clipboard=
+                (android.content.ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("aruno-result-canonical",json));
+            alert("コピー完了","正本JSONをコピーしました。鍵は含まれていません。");
+        });
+        action("正本JSONをファイルに保存する",()->{
+            Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/json");
+            intent.putExtra(Intent.EXTRA_TITLE,"aruno-result-canonical-"+today()+".json");
+            startActivityForResult(intent,SAVE_CANONICAL);
+        });
+        action("正本JSONを読み込む",()->pick("application/json",OPEN_CANONICAL));
+        info("旧バックアップ（aruno-result-backup v1）の復元は「バックアップ・復元」から行えます。復元内容は正本への置換として送信され、置換前の状態は世代履歴に残ります。");
+    }
+    private void showResultToken(){
+        EditText key=new EditText(this);
+        key.setSingleLine(true);
+        key.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        key.setTypeface(getResources().getFont(R.font.aru_widget_rounded));
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),0,dp(20),0);form.addView(key);
+        BundledFont.applyDialog(new AlertDialog.Builder(this).setTitle("正本の接続キー")
+            .setMessage("中央台帳のresult専用キー（32文字以上）を入力します。鍵は端末内で暗号化して保存し、バックアップや書き出しには含めません。")
+            .setView(form).setNegativeButton("戻る",null)
+            .setNeutralButton("接続解除",(d,w)->execute(()->{
+                ResultToken.set(this,"");showCanonical();
+            }))
+            .setPositiveButton("保存",(d,w)->execute(()->{
+                String token=key.getText().toString().trim();
+                if(token.isEmpty())throw new IllegalArgumentException("接続キーを入力してください");
+                ResultToken.set(this,token);
+                showCanonical();
+            })).show());
+    }
+    /** Fetch server state without adopting it, then branch on migration. */
+    private void checkMigration(){
+        if(!ResultToken.isSet(this)){alert("接続キー未設定","先に接続キーを入力してください。");return;}
+        new Thread(()->{
+            try{
+                ResultApi api=ResultApi.create(this);
+                ResultSyncCore.Response response=api.getState();
+                if(response.status!=200)throw new IllegalStateException(
+                    response.status==401?"接続キーを確認してください":"正本を取得できませんでした（"+response.status+"）");
+                JSONObject server=CanonicalState.normalize(
+                    ResultSyncCore.stateBody(response.body));
+                runOnUiThread(()->execute(()->{
+                    JSONObject cache=ResultCache.ensure(this);
+                    if(!CanonicalState.migrated(server)){
+                        if(cache.optBoolean("localMigrated",false))
+                            alert("移行状態が一致しません","端末は移行済みですが正本は未移行です。送信はしていません。");
+                        else showReconciliation();
+                    }else if(cache.optBoolean("localMigrated",false)){
+                        ResultCache.requestSync(this,(state,message)->runOnUiThread(
+                            ()->execute(this::showCanonical)));
+                        alert("移行済み","正本は移行済みです。最新の正本を取得します。");
+                    }else{
+                        // Migrated elsewhere: warn before adopting over
+                        // this device's unmigrated data (§4).
+                        BundledFont.applyDialog(new AlertDialog.Builder(this)
+                            .setTitle("正本は移行済みです")
+                            .setMessage("この端末のデータは送信せず、正本を取り込みます。端末内の旧データは消えずに残りますが、表示は正本になります。必要な場合は先に「バックアップ・復元」から旧データを書き出してください。")
+                            .setNegativeButton("やめる",null)
+                            .setPositiveButton("正本を取り込む",(d,w)->execute(()->{
+                                // Queued edits belong to the unmigrated
+                                // copy; drop them so the promise above
+                                // (nothing is sent) actually holds.
+                                ResultCache.discardPending(this);
+                                ResultCache.requestSync(this,(state,message)->runOnUiThread(
+                                    ()->execute(()->{model=new RevenueManager(this);showHome();})));
+                            })).show());
+                    }
+                }));
+            }catch(Exception failure){
+                runOnUiThread(()->alert("移行確認ができません",
+                    failure.getMessage()==null?"通信を確認してください":failure.getMessage()));
+            }
+        }).start();
+    }
+    private void showReconciliation() throws Exception {
+        screen("移行の照合");
+        action("← 正本へ戻る",this::showCanonical);
+        info("移行前（端末内）と移行後（正本）の月別収支です。全月一致した場合だけ確定できます。Coupon日別控えはそのまま残ります。");
+        android.content.SharedPreferences p=RevenueStore.prefs(this);
+        String nativeRaw=p.getString("nativeRevenueV1","");
+        JSONObject nativeState=nativeRaw.isEmpty()?null:new JSONObject(nativeRaw);
+        String archiveRaw=p.getString("couponRevenueMonthlyV1","");
+        JSONObject archive=archiveRaw.isEmpty()?null:new JSONObject(archiveRaw);
+        JSONObject cache=ResultCache.ensure(this);
+        JSONObject current=ResultSyncCore.state(cache);
+        // Reconciliation verifies the legacy conversion itself, so it
+        // compares a fresh conversion. Edits made before migration live
+        // only in the cache state; they ride along in the migrate
+        // payload below and must not make every month "disagree".
+        JSONObject converted=LegacyMigration.convert(nativeState,archive,
+            p.getString("couponMonth",""),p.getLong("coupon",-1),
+            p.getString("importMonth",""),p.getLong("tiktok",-1),
+            p.getLong("goalCoupon",-1),p.getLong("goalTiktok",-1),model.month());
+        int pending=ResultSyncCore.pending(cache).length();
+        if(pending>0)info("未送信の変更が"+pending+"件あります。照合は移行前の旧データで行い、変更は移行と一緒に送信します。");
+        String outOfRange=CanonicalState.firstOutOfRange(current);
+        if(outOfRange!=null)info("2026-10より前のデータ（"+outOfRange+"）があるため移行できません。正本の対象は2026-10以降です。旧データはそのまま残ります。");
+        // A canonical JSON imported before migration is not legacy data:
+        // there is nothing to reconcile against, so show its summary and
+        // let the user confirm migrating exactly that content.
+        boolean imported=cache.optBoolean("canonicalImported",false);
+        if(imported)info("読み込んだ正本JSONの内容を移行します。"+CanonicalExport.summary(current));
+        List<LegacyMigration.Reconciliation> rows=imported
+            ?new ArrayList<>()
+            :LegacyMigration.reconcile(
+                nativeState,archive,p.getString("couponMonth",""),p.getLong("coupon",-1),
+                converted,model.month());
+        boolean allAgree=true;
+        for(LegacyMigration.Reconciliation row:rows){
+            allAgree&=row.agree;
+            info(row.month+(row.agree?"　一致":"　不一致")
+                +"\n　移行前 Coupon "+netMoney(row.before.couponNet)
+                +"／TikTok "+netMoney(row.before.tiktokNet)
+                +"／合計 "+netMoney(row.before.totalNet)
+                +"\n　移行後 Coupon "+netMoney(row.after.couponNet)
+                +"／TikTok "+netMoney(row.after.tiktokNet)
+                +"／合計 "+netMoney(row.after.totalNet));
+        }
+        if(!allAgree||outOfRange!=null){
+            if(!allAgree)info("一致しない月があるため移行を確定できません。旧データはそのまま残ります。");
+            return;
+        }
+        action(imported?"この内容で移行を確定する":"照合OK：移行を確定する",()->{
+            JSONObject op=new JSONObject()
+                .put("op_id",java.util.UUID.randomUUID().toString())
+                .put("type","migrate").put("state",current);
+            ResultCache.applyLocal(this,new JSONArray().put(op));
+            ResultCache.requestSync(this,(state,message)->runOnUiThread(()->execute(()->{
+                model=new RevenueManager(this);showHome();
+                alert("移行結果","ok".equals(state)?"移行が完了しました。"
+                    :message.isEmpty()?"送信できませんでした。未送信として保持し、自動で再送します。":message);
+            })));
+        });
     }
 }

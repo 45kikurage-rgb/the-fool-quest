@@ -19,7 +19,7 @@ public final class BackupFormatTest {
         String json=BackupFormat.create(p,"change",1794096000000L,35);
         JSONObject parsed=BackupFormat.parse(json);Map<String,Object> out=BackupFormat.decode(parsed.getJSONObject("preferences"));
         ok(!json.contains("secret-value")&&!json.contains("not-for-backup"),"credential values excluded");
-        ok(out.get("calendarHeaderMonthAlign").equals(0)&&out.get("calendarHeaderCategoryAlign").equals(1)&&out.get("calendarHeaderAmountAlign").equals(2),"three independent header positions roundtrip");
+        ok(!out.containsKey("calendarHeaderMonthAlign")&&!out.containsKey("calendarHeaderCategoryAlign")&&!out.containsKey("calendarHeaderAmountAlign"),"retired header positions are not written (code53 baseline)");
         ok(out.get("font") instanceof Integer&&out.get("goalTotal") instanceof Long,"integer versus long types preserved");
         ok(out.get("calendar.forecastHidden.3").equals(1),"forecast visibility preserved");
         ok(out.get("paceColors") instanceof Boolean,"boolean preserved");
@@ -60,6 +60,8 @@ public final class BackupFormatTest {
         ok(BackupFormat.lightKey("calendar.month.3")&&BackupFormat.lightKey("calendar.summary.12")
             &&BackupFormat.lightKey("dailyTotalScalePct")&&BackupFormat.lightKey("dailyTotalBold")
             &&"boolean".equals(BackupFormat.type("dailyTotalBold"))
+            &&BackupFormat.lightKey("resultCacheV1")&&"string".equals(BackupFormat.type("resultCacheV1"))
+            &&BackupFormat.type("resultCanonicalCredentialV1")==null
             &&!BackupFormat.lightKey("nativeRevenueV1")&&!BackupFormat.lightKey("goalTotal")
             &&!BackupFormat.lightKey("font")&&!BackupFormat.lightKey("couponRevenueDailyV2"),"only calendar display state is light");
         System.out.println("PASS "+checks+" backup format checks");

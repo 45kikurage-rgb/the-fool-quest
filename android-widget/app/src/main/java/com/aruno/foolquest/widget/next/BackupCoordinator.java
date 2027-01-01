@@ -268,6 +268,9 @@ final class BackupCoordinator {
             meta.edit().putInt("lastNonemptyRecords",BackupFormat.records(BackupFormat.select(merged))).commit();
             try{capture("safety",true);}catch(Exception e){failure(e);}
         }
+        // Legacy restore becomes canonical ops (code53 §4-4); the server
+        // generation history keeps the pre-restore state.
+        try{ResultCache.legacyRestored(context,incoming.containsKey("resultCacheV1"));}catch(Exception failure){failure(failure);}
         RevenueWidget.renderAll(context);CalendarWidget.renderAll(context);retry();
     }
 }

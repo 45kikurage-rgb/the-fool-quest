@@ -170,6 +170,11 @@ final class RevenueManager {
   static long strictNumber(Object number,boolean negative){throw new AssertionError("not exercised");}
   static void checkDate(String day){throw new AssertionError("not exercised");}
   static long plus(long a,long b){throw new AssertionError("not exercised");}
+  static String requireCategory(String category){throw new AssertionError("not exercised");}
+}
+final class ResultCache {
+  static final String KEY="resultCacheV1";
+  static void legacyRestored(Context context,boolean cacheFromBackup){}
 }
 """,
     "com/aruno/foolquest/widget/next/SafFixture.java": """
@@ -282,7 +287,7 @@ with tempfile.TemporaryDirectory(prefix="aruno-preaction-jvm-") as folder:
         target.write_text(source, encoding="utf-8")
         files.append(target)
     for directory, package, classes in (
-        (result, "com/aruno/foolquest/widget/next", ["BackupCoordinator", "BackupPreferences", "BackupFormat", "RevenueMath"]),
+        (result, "com/aruno/foolquest/widget/next", ["BackupCoordinator", "BackupPreferences", "BackupFormat", "RevenueMath", "CanonicalState", "ResultSyncCore", "ResultWire"]),
     ):
         for name in classes:
             src = list(directory.glob(name+".java*"))

@@ -64,7 +64,7 @@ public class WidgetInstrumentation extends Instrumentation {
         waitForIdleSync();Thread.sleep(120);
         runOnMainSync(()->{
             corporateText(tree[0]);
-            for(int row=0;row<3;row++)for(int col=0;col<5;col++){
+            for(int row=0;row<3;row++)for(int col=0;col<2;col++){
                 android.widget.TextView text=tree[0].findViewById(NativeWidgetViews.TEXT[row][col]);
                 ok(Math.abs(text.getTextSize()-result[0].font*density)<.1,"host density preserves requested native font");
                 ok(text.getScrollX()==0,"fixed text columns never scroll horizontally");
@@ -88,7 +88,8 @@ public class WidgetInstrumentation extends Instrumentation {
                 android.view.View bar=holder.findViewById(R.id.gauge_image);
                 android.widget.ImageView lapLabel=holder.findViewById(R.id.lap_label);
                 long lap=RevenueMath.lapCount(data.values()[row],data.goals()[row]);
-                ok(lapLabel.getContentDescription().toString().equals(lap>=2?"×"+lap:""),"lap suffix correct for every row");
+                ok(lapLabel.getContentDescription().toString().equals(""),"no lap suffix: amount-only gauge");
+                for(int col=2;col<5;col++)ok(tree[0].findViewById(NativeWidgetViews.TEXT[row][col]).getVisibility()==android.view.View.GONE,"goal and percent columns hidden");
                 ok(Math.abs(lapLabel.getWidth()/density-GaugePalette.LAP_LABEL_WIDTH_DP)<1,"every row reserves the same suffix width");
                 ok(bar.getHeight()>0&&bar.getHeight()<tree[0].findViewById(NativeWidgetViews.ROW[row]).getHeight(),"gauge has visible height and fits its row");
                 ok(bar.getHeight()/density>=result[0].gauge-1,"native image retains at least the requested bar height");
@@ -100,17 +101,12 @@ public class WidgetInstrumentation extends Instrumentation {
                 android.graphics.Bitmap fill=((android.graphics.drawable.BitmapDrawable)((android.widget.ImageView)bar).getDrawable()).getBitmap();
                 ok(fill.getHeight()==Math.round((result[0].gauge+2*GaugePalette.MARKER_OVERHANG_DP)*density),
                     "gauge bitmap includes precisely 2dp of top and bottom marker overhang");
-                int[] fixed={settings.total,settings.tiktok,settings.coupon};
-                int expected=settings.gaugeColor(data.values()[row],data.goals()[row],data.month,System.currentTimeMillis(),fixed[row]);
-                float progress=RevenueMath.progress(data.values()[row],data.goals()[row]);
-                int cy=fill.getHeight()/2;
-                boolean layered=lap>=2&&settings.isSecondLap(data.values()[row],data.goals()[row],data.month,System.currentTimeMillis());
-                // The bar contains only progress/ticks; only Total may draw above it.
+                // Grayscale zero track: no fill, no marker above the bar.
                 int overhangInk=0;
                 for(int x=0;x<fill.getWidth();x++)if(android.graphics.Color.alpha(fill.getPixel(x,0))>0)overhangInk++;
-                if(row!=0)ok(overhangInk==0,"Coupon and TikTok have no target triangle or old progress boundary");
-                if(layered&&progress<.9f&&!GaugeDrawing.rainbowLap(lap-1))
-                    ok(fill.getPixel(fill.getWidth()-2,cy)==GaugePalette.previousColor(lap,settings.paceAchieved,settings.secondLap),"full previous lap remains visible");
+                ok(overhangInk==0,"no target marker above the grayscale track");
+                int cy=fill.getHeight()/2,mid=fill.getPixel(fill.getWidth()/2,cy);
+                ok(android.graphics.Color.red(mid)==android.graphics.Color.green(mid)&&android.graphics.Color.green(mid)==android.graphics.Color.blue(mid),"track is grayscale");
                 ok(result[0].gauge<=48,"v0.1.4 gauge keeps its original height limit");
             }
         });
@@ -122,7 +118,7 @@ public class WidgetInstrumentation extends Instrumentation {
         ok(bitmap.getPixel(panel.getLeft(),panel.getTop())==background,"top corner has background without widget border");
         ok(bitmap.getPixel(panel.getRight()-1,panel.getBottom()-1)==background,"bottom corner has background without widget border");
         // A width check alone can pass when an unattached TextView has not drawn its text.
-        for(int col:new int[]{1,3,4}){
+        for(int col:new int[]{1}){
             android.widget.TextView text=tree[0].findViewById(NativeWidgetViews.TEXT[0][col]);
             int[] origin=new int[2],position=new int[2];tree[0].getLocationInWindow(origin);text.getLocationInWindow(position);
             int ink=0;for(int y=Math.max(0,position[1]-origin[1]);y<Math.min(bitmap.getHeight(),position[1]-origin[1]+text.getHeight());y++)
@@ -134,7 +130,7 @@ public class WidgetInstrumentation extends Instrumentation {
                     int bg=Math.abs(android.graphics.Color.red(color)-android.graphics.Color.red(settings.background))+Math.abs(android.graphics.Color.green(color)-android.graphics.Color.green(settings.background))+Math.abs(android.graphics.Color.blue(color)-android.graphics.Color.blue(settings.background));
                     if(android.graphics.Color.alpha(color)>0&&bg>80&&fg<bg)ink++;
                 }
-            ok(ink>4,"current goal percent glyphs are actually drawn: "+name+" col="+col+" ink="+ink+" bounds="+java.util.Arrays.toString(position)+" size="+text.getWidth()+"x"+text.getHeight()+" baseline="+text.getBaseline()+" scroll="+text.getScrollX()+","+text.getScrollY());
+            ok(ink>4,"amount glyphs are actually drawn: "+name+" col="+col+" ink="+ink+" bounds="+java.util.Arrays.toString(position)+" size="+text.getWidth()+"x"+text.getHeight()+" baseline="+text.getBaseline()+" scroll="+text.getScrollX()+","+text.getScrollY());
         }
         png(bitmap,name);
     }
@@ -332,7 +328,7 @@ public class WidgetInstrumentation extends Instrumentation {
         final java.util.List<android.graphics.Bitmap> screenshots=new java.util.ArrayList<>();
         {
             DisplaySettings saved=DisplaySettings.load(RevenueStore.prefs(c));
-            ok(saved.calendarHeaderMonthAlign==2&&saved.calendarHeaderCategoryAlign==2&&saved.calendarHeaderAmountAlign==2,"all header positions default to actual glyph center");
+            ok(BackupFormat.type("calendarHeaderMonthAlign")==null,"header vertical positions retired (code53 baseline)");
             CalendarRevenueData.Month data=new CalendarRevenueData.Month();
             data.totals[0]=845626;data.totals[1]=646090;data.totals[2]=199536;
             data.days[1][0]=56000;data.days[1][1]=45000;data.days[1][2]=11000;
@@ -379,35 +375,36 @@ public class WidgetInstrumentation extends Instrumentation {
                     }
                 }
                 });
-                for(int position=0;position<3;position++){
-                    final int selectedPosition=position;
-                    ((BackupPreferences)RevenueStore.prefs(c)).raw.edit().putInt("calendarHeaderMonthAlign",position).putInt("calendarHeaderCategoryAlign",(position+1)%3).putInt("calendarHeaderAmountAlign",(position+2)%3).commit();
-                    for(int category=0;category<3;category++){
-                        final int selectedCategory=category;
-                        mainSlice("code42 header dpi="+dpi+" alignment="+position+" category="+category,()->{
-                            android.widget.FrameLayout host=hosts[0];android.view.View tree=trees[0];
+                // code53: baseline alignment. Saved code52 alignment
+                // values must be ignored; all three fields share one
+                // baseline with no translation correction.
+                ((BackupPreferences)RevenueStore.prefs(c)).raw.edit().putInt("calendarHeaderMonthAlign",0).putInt("calendarHeaderCategoryAlign",1).putInt("calendarHeaderAmountAlign",2).commit();
+                for(int category=0;category<3;category++){
+                    final int selectedCategory=category;
+                    mainSlice("code53 header baseline dpi="+dpi+" category="+category,()->{
+                        android.widget.FrameLayout host=hosts[0];android.view.View tree=trees[0];
                         CalendarWidget.buildViews(sized,13042,"2026-11",0,selectedCategory,data,now,411,400).reapply(sized,tree);measureCalendar(host,width,height);
-                        android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);tree.draw(new android.graphics.Canvas(image));
-                        int[] pixels=new int[width*height];image.getPixels(pixels,0,width,0,0,width,height);
                         int[] ids={R.id.calendar_title,R.id.calendar_summary_label,R.id.calendar_summary_amount};
+                        int baseline=-1;
                         for(int i=0;i<3;i++){
-                            android.view.View field=tree.findViewById(ids[i]);int left=0,top=0;
-                            for(android.view.View v=field;v!=tree;v=(android.view.View)v.getParent()){left+=v.getLeft();top+=v.getTop();}
-                            int inkTop=top+field.getHeight(),inkBottom=-1;
-                            for(int y=top;y<top+field.getHeight();y++)for(int x=left;x<left+field.getWidth();x++){
-                                int color=pixels[y*width+x];if(android.graphics.Color.red(color)>180&&android.graphics.Color.green(color)>180&&android.graphics.Color.blue(color)>180){inkTop=Math.min(inkTop,y);inkBottom=Math.max(inkBottom,y);}
-                            }
-                            int selected=(selectedPosition+i)%3;int above=inkTop-top,below=top+field.getHeight()-1-inkBottom;
-                            if(!(inkBottom>=inkTop&&(selected==0?above<=2:selected==1?below<=2:Math.abs(above-below)<=2)))try{png(image,"failed-header-"+dpi+"-"+i+"-"+selected);}catch(Exception ex){throw new RuntimeException(ex);}
-                            ok(inkBottom>=inkTop&&(selected==0?above<=2:selected==1?below<=2:Math.abs(above-below)<=2),"parent-drawn header glyph alignment dpi"+dpi+" field"+i+" mode"+selected+" above"+above+" below"+below+" translation="+field.getTranslationY()+" baseline="+((android.widget.TextView)field).getBaseline()+" lines="+((android.widget.TextView)field).getLayout().getLineCount()+" layoutH="+((android.widget.TextView)field).getLayout().getHeight()+" fieldH="+field.getHeight());
+                            android.widget.TextView field=tree.findViewById(ids[i]);
+                            int top=0;
+                            for(android.view.View v=field;v!=tree;v=(android.view.View)v.getParent())top+=v.getTop();
+                            int fieldBaseline=top+field.getBaseline();
+                            if(baseline<0)baseline=fieldBaseline;
+                            ok(Math.abs(fieldBaseline-baseline)<=1&&field.getTranslationY()==0f,
+                                "header fields share one baseline dpi"+dpi+" field"+i
+                                +" baseline"+fieldBaseline+" expected"+baseline
+                                +" translation"+field.getTranslationY());
                         }
-                        if(dpi==480&&selectedCategory==0)screenshots.add(image);else image.recycle();
-                        });
-                    }
+                        if(dpi==480&&selectedCategory==0){
+                            android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
+                            tree.draw(new android.graphics.Canvas(image));screenshots.add(image);
+                        }
+                    });
                 }
                 mainSlice("code42 rows dpi="+dpi,()->{
                     android.widget.FrameLayout host=hosts[0];android.view.View tree=trees[0];
-                ((BackupPreferences)RevenueStore.prefs(c)).raw.edit().putInt("calendarHeaderMonthAlign",2).putInt("calendarHeaderCategoryAlign",2).putInt("calendarHeaderAmountAlign",2).commit();
                 CalendarWidget.buildViews(sized,13042,"2026-11",0,0,data,now,411,400).reapply(sized,tree);measureCalendar(host,width,height);
                 android.view.View day=((android.view.ViewGroup)tree.findViewById(R.id.calendar_week_0)).getChildAt(0);
                 day=((android.view.ViewGroup)tree.findViewById(R.id.calendar_week_4)).getChildAt(0);
@@ -450,15 +447,10 @@ public class WidgetInstrumentation extends Instrumentation {
         waitForIdleSync();
         runOnMainSync(()->{
             String[] tags={"calendar-header-month","calendar-header-category","calendar-header-amount"};
-            for(int i=0;i<3;i++){
-                android.widget.Spinner select=settingsPage.getWindow().getDecorView().findViewWithTag(tags[i]);
-                ok(select!=null&&select.getCount()==3&&"上".equals(select.getItemAtPosition(0))&&"下".equals(select.getItemAtPosition(1))&&"中央".equals(select.getItemAtPosition(2)),"independent three-choice header setting is available");
-                select.setSelection(i);
-            }
-        });waitForIdleSync();Thread.sleep(100);
-        runOnMainSync(()->button(settingsPage.getWindow().getDecorView(),"設定を保存").performClick());waitForIdleSync();
-        DisplaySettings fromUi=DisplaySettings.load(RevenueStore.prefs(c));
-        ok(fromUi.calendarHeaderMonthAlign==0&&fromUi.calendarHeaderCategoryAlign==1&&fromUi.calendarHeaderAmountAlign==2,"all three user-selected positions save through actual SettingsActivity");
+            for(int i=0;i<3;i++)
+                ok(settingsPage.getWindow().getDecorView().findViewWithTag(tags[i])==null,
+                    "header vertical position setting removed (code53 baseline)");
+        });
         runOnMainSync(settingsPage::finish);waitForIdleSync();new DisplaySettings().save(RevenueStore.prefs(c));
         executor().submit(()->{}).get(30,TimeUnit.SECONDS);
         final Activity rapidHost=startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -512,8 +504,8 @@ public class WidgetInstrumentation extends Instrumentation {
             host.deleteAppWidgetId(id);
         }
         host.stopListening();runOnMainSync(rapidHost::finish);waitForIdleSync();
-        DisplaySettings keep=DisplaySettings.load(RevenueStore.prefs(c));keep.calendarHeaderMonthAlign=0;keep.calendarHeaderCategoryAlign=1;keep.calendarHeaderAmountAlign=2;keep.save(RevenueStore.prefs(c));
-        DisplaySettings restored=DisplaySettings.load(RevenueStore.prefs(c));ok(restored.calendarHeaderMonthAlign==0&&restored.calendarHeaderCategoryAlign==1&&restored.calendarHeaderAmountAlign==2,"independent header preferences survive load/save");
+        DisplaySettings keep=DisplaySettings.load(RevenueStore.prefs(c));keep.save(RevenueStore.prefs(c));
+        ok(DisplaySettings.load(RevenueStore.prefs(c))!=null,"display settings survive load/save without header positions");
         new DisplaySettings().save(RevenueStore.prefs(c));
     }
 
@@ -1569,8 +1561,7 @@ public class WidgetInstrumentation extends Instrumentation {
                 result.putString("stream","PASS "+checks+" native offline checks");finish(ActivityResult.OK,result);return;
             }
             if("reboot".equals(args.getString("mode"))){
-                DisplaySettings headerPositions=DisplaySettings.load(RevenueStore.prefs(c));
-                ok(headerPositions.calendarHeaderMonthAlign==0&&headerPositions.calendarHeaderCategoryAlign==1&&headerPositions.calendarHeaderAmountAlign==2,"three header positions survive real reboot");
+                ok(DisplaySettings.load(RevenueStore.prefs(c))!=null,"display settings survive real reboot");
                 int forecastId=RevenueStore.prefs(c).getInt("test.forecastWidget",-1);
                 ok(forecastId>0&&!CalendarWidgetState.forecastVisible(c,forecastId),"forecast hidden state survives process and device restart");
                 RevenueStore.Data cached=RevenueStore.read(c);ok(cached.coupon>=0&&cached.couponAt>0,"reboot saved data");
@@ -1835,7 +1826,7 @@ public class WidgetInstrumentation extends Instrumentation {
             couponDailyContractChecks();
             payFetchEntryChecks();
             nativeRevenueChecks();
-            DisplaySettings persistedHeader=DisplaySettings.load(RevenueStore.prefs(c));persistedHeader.calendarHeaderMonthAlign=0;persistedHeader.calendarHeaderCategoryAlign=1;persistedHeader.calendarHeaderAmountAlign=2;persistedHeader.save(RevenueStore.prefs(c));
+            DisplaySettings.load(RevenueStore.prefs(c)).save(RevenueStore.prefs(c));
             result.putString("stream","PASS "+checks+" native Android checks; Coupon "+live.coupon+"; screenshots "+output);
             finish(ActivityResult.OK,result);
         }catch(Throwable e){result.putString("stream","FAIL "+checks+" "+android.util.Log.getStackTraceString(e));finish(ActivityResult.FAIL,result);}
