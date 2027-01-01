@@ -88,12 +88,17 @@ public class WidgetInstrumentation extends Instrumentation {
                 android.view.View bar=holder.findViewById(R.id.gauge_image);
                 android.widget.ImageView lapLabel=holder.findViewById(R.id.lap_label);
                 long lap=RevenueMath.lapCount(data.values()[row],data.goals()[row]);
-                ok(lapLabel.getContentDescription().toString().equals(""),"no lap suffix: amount-only gauge");
-                for(int col=2;col<4;col++)ok(tree[0].findViewById(NativeWidgetViews.TEXT[row][col]).getVisibility()==android.view.View.GONE,"slash and goal columns hidden");
-                boolean currentMonth=RevenueMath.month(System.currentTimeMillis()).equals(data.month);
-                android.view.View percentView=tree[0].findViewById(NativeWidgetViews.TEXT[row][4]);
-                ok(percentView.getVisibility()==(currentMonth?android.view.View.VISIBLE:android.view.View.GONE),"percent column only in current month");
-                if(currentMonth)ok(((android.widget.TextView)percentView).getText().toString().equals(RevenueMath.gaugePercent(data.month,data.values()[row],data.goals()[row],System.currentTimeMillis())),"percent text matches gaugePercent");
+                boolean currentMonth=RevenueMath.classicGauge(data.month,System.currentTimeMillis());
+                ok(lapLabel.getContentDescription().toString().equals(currentMonth&&lap>=2?"×"+lap:""),
+                    currentMonth?"classic lap suffix in current month":"no lap suffix outside current month");
+                for(int col=2;col<5;col++)ok(tree[0].findViewById(NativeWidgetViews.TEXT[row][col]).getVisibility()==(currentMonth?android.view.View.VISIBLE:android.view.View.GONE),
+                    currentMonth?"slash, goal and percent columns visible in current month":"slash, goal and percent columns hidden outside current month");
+                if(currentMonth){
+                    android.widget.TextView goalView=(android.widget.TextView)tree[0].findViewById(NativeWidgetViews.TEXT[row][3]);
+                    ok(goalView.getText().toString().equals(RevenueMath.money(data.goals()[row])),"goal text matches classic form");
+                    android.widget.TextView percentView=(android.widget.TextView)tree[0].findViewById(NativeWidgetViews.TEXT[row][4]);
+                    ok(percentView.getText().toString().equals(RevenueMath.percentNet(data.values()[row],data.goals()[row])),"percent text matches classic form");
+                }
                 ok(Math.abs(lapLabel.getWidth()/density-GaugePalette.LAP_LABEL_WIDTH_DP)<1,"every row reserves the same suffix width");
                 ok(bar.getHeight()>0&&bar.getHeight()<tree[0].findViewById(NativeWidgetViews.ROW[row]).getHeight(),"gauge has visible height and fits its row");
                 ok(bar.getHeight()/density>=result[0].gauge-1,"native image retains at least the requested bar height");
@@ -105,12 +110,14 @@ public class WidgetInstrumentation extends Instrumentation {
                 android.graphics.Bitmap fill=((android.graphics.drawable.BitmapDrawable)((android.widget.ImageView)bar).getDrawable()).getBitmap();
                 ok(fill.getHeight()==Math.round((result[0].gauge+2*GaugePalette.MARKER_OVERHANG_DP)*density),
                     "gauge bitmap includes precisely 2dp of top and bottom marker overhang");
-                // Grayscale zero track: no fill, no marker above the bar.
-                int overhangInk=0;
-                for(int x=0;x<fill.getWidth();x++)if(android.graphics.Color.alpha(fill.getPixel(x,0))>0)overhangInk++;
-                ok(overhangInk==0,"no target marker above the grayscale track");
-                int cy=fill.getHeight()/2,mid=fill.getPixel(fill.getWidth()/2,cy);
-                ok(android.graphics.Color.red(mid)==android.graphics.Color.green(mid)&&android.graphics.Color.green(mid)==android.graphics.Color.blue(mid),"track is grayscale");
+                if(!currentMonth){
+                    // Grayscale zero track: no fill, no marker above the bar.
+                    int overhangInk=0;
+                    for(int x=0;x<fill.getWidth();x++)if(android.graphics.Color.alpha(fill.getPixel(x,0))>0)overhangInk++;
+                    ok(overhangInk==0,"no target marker above the grayscale track");
+                    int cy=fill.getHeight()/2,mid=fill.getPixel(fill.getWidth()/2,cy);
+                    ok(android.graphics.Color.red(mid)==android.graphics.Color.green(mid)&&android.graphics.Color.green(mid)==android.graphics.Color.blue(mid),"track is grayscale");
+                }
                 ok(result[0].gauge<=48,"v0.1.4 gauge keeps its original height limit");
             }
         });

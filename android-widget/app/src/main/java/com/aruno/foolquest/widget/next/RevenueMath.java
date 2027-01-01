@@ -29,10 +29,16 @@ public final class RevenueMath {
         return value==UNKNOWN||goal<=0?"—%":
             String.format(Locale.US,"%.2f%%",(double)value/goal*100);
     }
-    /** Gauge percent: current month only (user decision 2027-01-01); unknown is "—". */
+    /** Classic gauge form (amount/goal, percent, colored extending bar) is
+        current-month only; past/future months keep the amount-only form
+        (user decision 2027-01-01). Single decision point for both renderers. */
+    public static boolean classicGauge(String displayedMonth,long time){
+        return month(time).equals(displayedMonth);
+    }
+    /** Gauge percent text: classic form only; unknown keeps the classic "—%". */
     public static String gaugePercent(String displayedMonth,long value,long goal,long time){
-        if(!month(time).equals(displayedMonth))return "";
-        return value==UNKNOWN||goal<=0?"—":percentNet(value,goal);
+        if(!classicGauge(displayedMonth,time))return "";
+        return percentNet(value,goal);
     }
     public static String month(long time) { return date("yyyy-MM", time); }
     public static String date(String pattern, long time) {
