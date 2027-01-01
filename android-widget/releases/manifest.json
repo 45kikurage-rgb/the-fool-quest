@@ -1,21 +1,22 @@
 {
   "applicationId": "com.aruno.foolquest.widget.next",
-  "version": "0.1.51",
-  "versionCode": 52,
+  "version": "0.1.52",
+  "versionCode": 53,
   "minSdk": 26,
   "targetSdk": 35,
-  "size": 1453719,
-  "sha256": "cca8a7a6b6bcbb3167c43911cbe1b47597539629d0b8a927ba51d078b8586586",
+  "size": 1470103,
+  "sha256": "1338f7552f4a3193d487474ba05e8def53104d50b7c3142b68be6a0411e58c31",
   "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730",
   "couponUpdate": "Daily revenue for priced coupons via authenticated Ledger; monthly reader retained",
   "tiktokUpdate": "On-demand current-month point-history CSV fetch in the in-app WebView; manual CSV import and manual revenue entry remain available",
   "changes": [
-    "クーポンの収益を手動で増やせるようになりました。管理画面の「収支修正」から、Coupon／TikTokごとに「増やす／減らす」を選んで日付と金額を登録できます。",
-    "管理画面を整理しました。Total・Coupon・TikTokの順に今日までの目標を表示し、更新・収支修正・履歴・設定をまとめました。",
-    "「収支修正の履歴」で追加・減算した分を編集・削除できます。手動追加分はバックアップにも含まれ、旧バックアップもそのまま復元できます。",
-    "中央台帳のクーポン収益は書き換えず、手動追加分を別に保持して表示に加算します。台帳を再取得しても消えたり二重に数えたりしません。"
+    "データの正本をCloudflare中央台帳へ一本化（端末変更時は鍵入力で復元）",
+    "抽出を1か所に統一し、ゲージが選択月に連動",
+    "履歴表の年行Coupon/TikTok逆転を修正",
+    "カレンダーヘッダーをベースライン揃えに変更",
+    "ゲージは実績額のみ末尾揃え表示、棒はグレースケールで0のまま"
   ],
-  "file": "aruno-result-0.1.51.apk",
+  "file": "aruno-result-0.1.52.apk",
   "installation": "Update in place without uninstalling. Existing package, signer and data paths are retained. Use the existing backup folder selection to keep automatic independent backup files.",
   "legacy": {
     "applicationId": "com.aruno.foolquest.widget",
@@ -28,11 +29,11 @@
   },
   "previousRelease": {
     "applicationId": "com.aruno.foolquest.widget.next",
-    "version": "0.1.50",
-    "versionCode": 51,
-    "file": "aruno-result-0.1.50.apk",
-    "size": 1449623,
-    "sha256": "c66657071ea3770a8204fcfa2c5f5ee5bb444da027e81ff6abb4ca9c28ec8142",
+    "version": "0.1.51",
+    "versionCode": 52,
+    "file": "aruno-result-0.1.51.apk",
+    "size": 1453719,
+    "sha256": "cca8a7a6b6bcbb3167c43911cbe1b47597539629d0b8a927ba51d078b8586586",
     "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730"
   },
   "archives": [
@@ -289,12 +290,12 @@
       "file": "fool-quest-widget-0.1.13-original.apk"
     }
   ],
-  "sourceCommit": "c91323b5060bb93597ca82936c9a5db0a1197d90",
-  "unsignedSha256": "2d46b2e6843216fa0ebbfad2f0e4164a34650079091eaf60a65820adcdfe3940",
+  "sourceCommit": "635e8001bb91050742d969dfae838e4632e11cc2",
+  "unsignedSha256": "f7f624846507bcfed1759a6650f8c995cacd3fc494c03b39a65340c6a6c94d31",
   "deviceVerified": false,
   "deliveryStatus": "production-update",
   "dailyTargetUpdate": "JST midnight; exact alarm when allowed, inexact fallback otherwise; no network required",
-  "signingRunId": 49692625270,
+  "signingRunId": 53117651748,
   "softwareTestRunId": 49440886556,
   "distributionUrls": [
     "https://the-fool-quest.45kikurage.workers.dev/widget-download.html",
@@ -302,12 +303,12 @@
   ],
   "lossUpdate": "Manual adjustment (収支修正) per Coupon/TikTok with 増やす (add revenue) / 減らす (record loss) by date; coupon manual revenue is kept separate from the Ledger value and added to the display; gross sources are preserved and losses are subtracted once",
   "lossDisplay": "Combined daily losses shown in red at the top-right of the date band on two lines (label over amount), on loss days only; daily and monthly totals are net of losses",
-  "upgradeTestRunId": 49692625270,
-  "publicationStatus": "PUBLISHED_VERIFIED",
+  "upgradeTestRunId": 53117651748,
+  "publicationStatus": "PUBLISHED_PENDING_ORIGIN_VERIFICATION",
   "displayName": "Aruno-Result",
-  "releaseStatus": "COUPON_MANUAL_ADJUSTMENT_PHYSICAL_PENDING",
+  "releaseStatus": "GENERIC_RELEASE_PHYSICAL_PENDING",
   "updateRecommended": false,
-  "notice": "Coupon revenue can now be added manually: the reorganized management screen (Total -> Coupon -> TikTok, with today's target for each) has a 収支修正 (adjustment) entry per Coupon/TikTok where 増やす adds revenue and 減らす records a loss by date. Coupon manual revenue is stored separately from the central Ledger value and added to monthly/daily/widget totals; ledger refreshes neither erase nor double-count it. Adjustment history can be edited and deleted, is included in backups, and old backups still restore. Physical device acceptance remains unconfirmed.",
+  "notice": "初回起動で移行照合画面が出ます。全月一致を確認して確定してください。鍵（RESULT_TOKEN）の入力が必要です。",
   "backup": {
     "format": "aruno-result-backup",
     "formatVersion": 1,
@@ -320,18 +321,10 @@
     "serverWrites": false
   },
   "softwareChecks": {
-    "hostAndExtendedSuites": {
-      "result": "pass",
-      "detail": "Local fast suite, node suite, full build (0.1.51), android test APK generation, BackupFormatTest (21 checks) and four python fault-injection suites passed; RevenueHttpTest socket part cannot run in the local sandbox and passed in CI instead"
-    },
-    "nativeAndroid17": {
-      "run": 49440886556,
-      "result": "checks job success; native-android17 job success"
-    },
     "officialUpgrade": {
-      "run": 49692625270,
-      "fromCode": 51,
-      "toCode": 52,
+      "run": 53117651748,
+      "fromCode": 52,
+      "toCode": 53,
       "api": 37,
       "uidPreserved": true,
       "reboot": "PASS",

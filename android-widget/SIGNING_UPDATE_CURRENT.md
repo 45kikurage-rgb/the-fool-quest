@@ -168,3 +168,9 @@
 - 代替：https://45kikurage-rgb.github.io/the-fool-quest/widget-download.html
 
 公開結果は配布manifest・更新証跡・本台帳に同じ版番号とハッシュで記録しています。検証結果の公開反映時にもAPKは再生成せず、上記の署名済みバイトを継続配布します。
+
+## code53 汎用公開記録
+
+- 0.1.52 / versionCode53 / 1470103 bytes。source `635e8001bb91050742d969dfae838e4632e11cc2`、汎用公開run 53117651748。
+- APK SHA-256 `1338f7552f4a3193d487474ba05e8def53104d50b7c3142b68be6a0411e58c31`。証明書・package・鍵の保管先に変更なし。
+- 正式code52→53上書き・データ保持・再起動後保持は同runで合格。両配布origin照合はops receiptに記録。Pixel 10実機は未確認。
