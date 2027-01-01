@@ -64,7 +64,7 @@ public class WidgetInstrumentation extends Instrumentation {
         waitForIdleSync();Thread.sleep(120);
         runOnMainSync(()->{
             corporateText(tree[0]);
-            for(int row=0;row<3;row++)for(int col=0;col<5;col++){
+            for(int row=0;row<3;row++)for(int col=0;col<2;col++){
                 android.widget.TextView text=tree[0].findViewById(NativeWidgetViews.TEXT[row][col]);
                 ok(Math.abs(text.getTextSize()-result[0].font*density)<.1,"host density preserves requested native font");
                 ok(text.getScrollX()==0,"fixed text columns never scroll horizontally");
@@ -88,7 +88,8 @@ public class WidgetInstrumentation extends Instrumentation {
                 android.view.View bar=holder.findViewById(R.id.gauge_image);
                 android.widget.ImageView lapLabel=holder.findViewById(R.id.lap_label);
                 long lap=RevenueMath.lapCount(data.values()[row],data.goals()[row]);
-                ok(lapLabel.getContentDescription().toString().equals(lap>=2?"×"+lap:""),"lap suffix correct for every row");
+                ok(lapLabel.getContentDescription().toString().equals(""),"no lap suffix: amount-only gauge");
+                for(int col=2;col<5;col++)ok(tree[0].findViewById(NativeWidgetViews.TEXT[row][col]).getVisibility()==android.view.View.GONE,"goal and percent columns hidden");
                 ok(Math.abs(lapLabel.getWidth()/density-GaugePalette.LAP_LABEL_WIDTH_DP)<1,"every row reserves the same suffix width");
                 ok(bar.getHeight()>0&&bar.getHeight()<tree[0].findViewById(NativeWidgetViews.ROW[row]).getHeight(),"gauge has visible height and fits its row");
                 ok(bar.getHeight()/density>=result[0].gauge-1,"native image retains at least the requested bar height");
@@ -100,17 +101,12 @@ public class WidgetInstrumentation extends Instrumentation {
                 android.graphics.Bitmap fill=((android.graphics.drawable.BitmapDrawable)((android.widget.ImageView)bar).getDrawable()).getBitmap();
                 ok(fill.getHeight()==Math.round((result[0].gauge+2*GaugePalette.MARKER_OVERHANG_DP)*density),
                     "gauge bitmap includes precisely 2dp of top and bottom marker overhang");
-                int[] fixed={settings.total,settings.tiktok,settings.coupon};
-                int expected=settings.gaugeColor(data.values()[row],data.goals()[row],data.month,System.currentTimeMillis(),fixed[row]);
-                float progress=RevenueMath.progress(data.values()[row],data.goals()[row]);
-                int cy=fill.getHeight()/2;
-                boolean layered=lap>=2&&settings.isSecondLap(data.values()[row],data.goals()[row],data.month,System.currentTimeMillis());
-                // The bar contains only progress/ticks; only Total may draw above it.
+                // Grayscale zero track: no fill, no marker above the bar.
                 int overhangInk=0;
                 for(int x=0;x<fill.getWidth();x++)if(android.graphics.Color.alpha(fill.getPixel(x,0))>0)overhangInk++;
-                if(row!=0)ok(overhangInk==0,"Coupon and TikTok have no target triangle or old progress boundary");
-                if(layered&&progress<.9f&&!GaugeDrawing.rainbowLap(lap-1))
-                    ok(fill.getPixel(fill.getWidth()-2,cy)==GaugePalette.previousColor(lap,settings.paceAchieved,settings.secondLap),"full previous lap remains visible");
+                ok(overhangInk==0,"no target marker above the grayscale track");
+                int cy=fill.getHeight()/2,mid=fill.getPixel(fill.getWidth()/2,cy);
+                ok(android.graphics.Color.red(mid)==android.graphics.Color.green(mid)&&android.graphics.Color.green(mid)==android.graphics.Color.blue(mid),"track is grayscale");
                 ok(result[0].gauge<=48,"v0.1.4 gauge keeps its original height limit");
             }
         });
@@ -122,7 +118,7 @@ public class WidgetInstrumentation extends Instrumentation {
         ok(bitmap.getPixel(panel.getLeft(),panel.getTop())==background,"top corner has background without widget border");
         ok(bitmap.getPixel(panel.getRight()-1,panel.getBottom()-1)==background,"bottom corner has background without widget border");
         // A width check alone can pass when an unattached TextView has not drawn its text.
-        for(int col:new int[]{1,3,4}){
+        for(int col:new int[]{1}){
             android.widget.TextView text=tree[0].findViewById(NativeWidgetViews.TEXT[0][col]);
             int[] origin=new int[2],position=new int[2];tree[0].getLocationInWindow(origin);text.getLocationInWindow(position);
             int ink=0;for(int y=Math.max(0,position[1]-origin[1]);y<Math.min(bitmap.getHeight(),position[1]-origin[1]+text.getHeight());y++)
@@ -134,7 +130,7 @@ public class WidgetInstrumentation extends Instrumentation {
                     int bg=Math.abs(android.graphics.Color.red(color)-android.graphics.Color.red(settings.background))+Math.abs(android.graphics.Color.green(color)-android.graphics.Color.green(settings.background))+Math.abs(android.graphics.Color.blue(color)-android.graphics.Color.blue(settings.background));
                     if(android.graphics.Color.alpha(color)>0&&bg>80&&fg<bg)ink++;
                 }
-            ok(ink>4,"current goal percent glyphs are actually drawn: "+name+" col="+col+" ink="+ink+" bounds="+java.util.Arrays.toString(position)+" size="+text.getWidth()+"x"+text.getHeight()+" baseline="+text.getBaseline()+" scroll="+text.getScrollX()+","+text.getScrollY());
+            ok(ink>4,"amount glyphs are actually drawn: "+name+" col="+col+" ink="+ink+" bounds="+java.util.Arrays.toString(position)+" size="+text.getWidth()+"x"+text.getHeight()+" baseline="+text.getBaseline()+" scroll="+text.getScrollX()+","+text.getScrollY());
         }
         png(bitmap,name);
     }
