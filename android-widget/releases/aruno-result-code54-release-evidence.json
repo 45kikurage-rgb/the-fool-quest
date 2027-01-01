@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "applicationId": "com.aruno.foolquest.widget.next",
+  "version": "0.1.53",
+  "versionCode": 54,
+  "sourceCommit": "a355751b0b97d406de8e772e93c6ac793d3f4393",
+  "apkSha256": "8508b40ba9b7fda13064f2678851379876bec159f734b962c8d8d1430cf65942",
+  "apkBytes": 1474199,
+  "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730",
+  "signingReceipt": {
+    "apk_sha256": "8508b40ba9b7fda13064f2678851379876bec159f734b962c8d8d1430cf65942",
+    "app_id": "foolquest-widget-next",
+    "certificate_sha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730",
+    "device_verified": false,
+    "existing_key": true,
+    "package": "com.aruno.foolquest.widget.next",
+    "production_release": false,
+    "published": false,
+    "run_id": "53135001924",
+    "schema": 1,
+    "source_commit": "a355751b0b97d406de8e772e93c6ac793d3f4393",
+    "source_repository": "45kikurage-rgb/the-fool-quest",
+    "trial_signed": true,
+    "unsigned_sha256": "d8812f5f5d2e982e962b4bb70112b13d0c019cd4da3ddf2ee1b01fd80b2ff24b",
+    "version_code": 54,
+    "version_name": "0.1.53",
+    "workflow_commit": "a8061e526423df0a00a3721048619285b6dba566"
+  },
+  "signingReceiptNote": "Generic release run; origin verification is recorded in ops receipts.",
+  "officialUpgrade": {
+    "run": 53135001924,
+    "fromCode": 53,
+    "toCode": 54,
+    "api": 37,
+    "uidPreserved": true,
+    "reboot": "PASS",
+    "dataPreservation": "PASS_DISPOSABLE_EMULATOR"
+  },
+  "physicalDeviceVerified": false
+}
