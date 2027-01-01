@@ -180,3 +180,9 @@
 - 0.1.53 / versionCode54 / 1474199 bytes。source `a355751b0b97d406de8e772e93c6ac793d3f4393`、汎用公開run 53135001924。
 - APK SHA-256 `8508b40ba9b7fda13064f2678851379876bec159f734b962c8d8d1430cf65942`。証明書・package・鍵の保管先に変更なし。
 - 正式code53→54上書き・データ保持・再起動後保持は同runで合格。両配布origin照合はops receiptに記録。Pixel 10実機は未確認。
+
+## code55 汎用公開記録
+
+- 0.1.54 / versionCode55 / 1474199 bytes。source `367821b05b144afecaa2accb204b71fbe553c7cd`、汎用公開run 53138619748。
+- APK SHA-256 `f74783b36d2826ce5c144c22d675a538c94d085d33ebb3a1a6bb92dbb8dbef8f`。証明書・package・鍵の保管先に変更なし。
+- 正式code54→55上書き・データ保持・再起動後保持は同runで合格。両配布origin照合はops receiptに記録。Pixel 10実機は未確認。

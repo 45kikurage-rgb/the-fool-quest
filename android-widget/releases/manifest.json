@@ -1,18 +1,18 @@
 {
   "applicationId": "com.aruno.foolquest.widget.next",
-  "version": "0.1.53",
-  "versionCode": 54,
+  "version": "0.1.54",
+  "versionCode": 55,
   "minSdk": 26,
   "targetSdk": 35,
   "size": 1474199,
-  "sha256": "8508b40ba9b7fda13064f2678851379876bec159f734b962c8d8d1430cf65942",
+  "sha256": "f74783b36d2826ce5c144c22d675a538c94d085d33ebb3a1a6bb92dbb8dbef8f",
   "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730",
   "couponUpdate": "Daily revenue for priced coupons via authenticated Ledger; monthly reader retained",
   "tiktokUpdate": "On-demand current-month point-history CSV fetch in the in-app WebView; manual CSV import and manual revenue entry remain available",
   "changes": [
-    "当月表示時のみゲージに達成率％を表示します（過去月・未来月は％なし）。"
+    "当月表示時のゲージを従来形式（実績額／目標額・達成率％・色付きの棒・周回表示）に戻します。過去月・未来月は実績額のみの表示のままです。"
   ],
-  "file": "aruno-result-0.1.53.apk",
+  "file": "aruno-result-0.1.54.apk",
   "installation": "Update in place without uninstalling. Existing package, signer and data paths are retained. Use the existing backup folder selection to keep automatic independent backup files.",
   "legacy": {
     "applicationId": "com.aruno.foolquest.widget",
@@ -25,11 +25,11 @@
   },
   "previousRelease": {
     "applicationId": "com.aruno.foolquest.widget.next",
-    "version": "0.1.52",
-    "versionCode": 53,
-    "file": "aruno-result-0.1.52.apk",
-    "size": 1470103,
-    "sha256": "1338f7552f4a3193d487474ba05e8def53104d50b7c3142b68be6a0411e58c31",
+    "version": "0.1.53",
+    "versionCode": 54,
+    "file": "aruno-result-0.1.53.apk",
+    "size": 1474199,
+    "sha256": "8508b40ba9b7fda13064f2678851379876bec159f734b962c8d8d1430cf65942",
     "certificateSha256": "8495f4b4b508ca5b24c2b7fd714b21963f5b1c0275659f434e3e0d9e239c6730"
   },
   "archives": [
@@ -286,12 +286,12 @@
       "file": "fool-quest-widget-0.1.13-original.apk"
     }
   ],
-  "sourceCommit": "a355751b0b97d406de8e772e93c6ac793d3f4393",
-  "unsignedSha256": "d8812f5f5d2e982e962b4bb70112b13d0c019cd4da3ddf2ee1b01fd80b2ff24b",
+  "sourceCommit": "367821b05b144afecaa2accb204b71fbe553c7cd",
+  "unsignedSha256": "1782709f901f7b513369f4cfca2f9f39b2cd3e83db1615a9e8cf47ae93dbd9e9",
   "deviceVerified": false,
   "deliveryStatus": "production-update",
   "dailyTargetUpdate": "JST midnight; exact alarm when allowed, inexact fallback otherwise; no network required",
-  "signingRunId": 53135001924,
+  "signingRunId": 53138619748,
   "softwareTestRunId": 49440886556,
   "distributionUrls": [
     "https://the-fool-quest.45kikurage.workers.dev/widget-download.html",
@@ -299,12 +299,12 @@
   ],
   "lossUpdate": "Manual adjustment (収支修正) per Coupon/TikTok with 増やす (add revenue) / 減らす (record loss) by date; coupon manual revenue is kept separate from the Ledger value and added to the display; gross sources are preserved and losses are subtracted once",
   "lossDisplay": "Combined daily losses shown in red at the top-right of the date band on two lines (label over amount), on loss days only; daily and monthly totals are net of losses",
-  "upgradeTestRunId": 53135001924,
+  "upgradeTestRunId": 53138619748,
   "publicationStatus": "PUBLISHED_PENDING_ORIGIN_VERIFICATION",
   "displayName": "Aruno-Result",
   "releaseStatus": "GENERIC_RELEASE_PHYSICAL_PENDING",
   "updateRecommended": false,
-  "notice": "code53からの表示のみ変更。データ形式変更なし。",
+  "notice": "code54からの表示のみ変更。データ形式変更なし。",
   "backup": {
     "format": "aruno-result-backup",
     "formatVersion": 1,
@@ -318,9 +318,9 @@
   },
   "softwareChecks": {
     "officialUpgrade": {
-      "run": 53135001924,
-      "fromCode": 53,
-      "toCode": 54,
+      "run": 53138619748,
+      "fromCode": 54,
+      "toCode": 55,
       "api": 37,
       "uidPreserved": true,
       "reboot": "PASS",
