@@ -23,32 +23,35 @@ final class RevenueStore {
         }
         long[] goals(){ return new long[]{goalTotal,goalTiktok,goalCoupon}; }
     }
-    static Data read(Context c) {
-        SharedPreferences p=prefs(c); Data d=new Data(); d.month=RevenueMath.month(System.currentTimeMillis());
+    static Data read(Context c) { return read(c, RevenueMath.month(System.currentTimeMillis())); }
+    /**
+     * Gauge projection for one month, from the canonical cache through
+     * MonthSummary. No previous-month fallback (§12-4): an unobtained
+     * current month shows unknown, and the combined widget's gauge
+     * follows its calendar's selected month (§6).
+     */
+    static Data read(Context c, String month) {
+        SharedPreferences p=prefs(c); Data d=new Data(); d.month=month;
         d.importMonth=p.getString("importMonth",""); d.couponMonth=p.getString("couponMonth","");
-        d.goalTotal=p.getLong("goalTotal",-1); d.goalTiktok=p.getLong("goalTiktok",-1); d.goalCoupon=p.getLong("goalCoupon",-1);
         d.couponAt=p.getLong("couponAt",0); d.importAt=p.getLong("importAt",0);
-        // Do not mix different months or turn missing TikTok into zero.
-        if(d.importMonth.equals(d.month)) d.tiktok=p.getLong("tiktok",-1);
-        if(d.couponMonth.equals(d.month)) d.couponLedger=p.getLong("coupon",-1);
-        long manual=RevenueManager.readCouponManual(p,d.month);
-        if(manual<0)d.couponManualValid=false;else d.couponManual=manual;
-        // If the month rolled over and the new fetch fails, keep the previous
-        // coherent display. A manual Coupon addition for the new month is
-        // known revenue, so it keeps the display on the new month instead.
-        if(d.couponLedger<0 && d.couponManual==0 && d.couponAt>0) {
-            d.month=d.couponMonth; d.couponLedger=p.getLong("coupon",-1);
-            d.tiktok=d.importMonth.equals(d.month)?p.getLong("tiktok",-1):-1;
-            long previousManual=RevenueManager.readCouponManual(p,d.month);
-            if(previousManual<0)d.couponManualValid=false;else d.couponManual=previousManual;
+        try {
+            JSONObject cache=ResultCache.ensure(c);
+            JSONObject state=ResultSyncCore.state(cache);
+            MonthSummary summary=MonthSummary.of(state,
+                CouponDailyReader.snapshot(p,month),month,ResultCache.currentMonth());
+            d.tiktok=summary.tiktokGross;
+            d.couponLedger=summary.couponLedger;
+            d.couponManual=summary.couponManual;
+            d.coupon=summary.couponGross;
+            d.lossTiktok=summary.tiktokLoss;
+            d.lossCoupon=summary.couponLoss;
+            d.goalCoupon=summary.couponGoal;
+            d.goalTiktok=summary.tiktokGoal;
+            d.goalTotal=summary.totalGoal();
+            if(cache.optLong("fetchedAt",0)>d.couponAt)d.couponAt=cache.optLong("fetchedAt",0);
+        } catch(Exception invalid) {
+            d.lossesValid=false; d.couponManualValid=false;
         }
-        // Display gross: Ledger value plus the separate manual additions.
-        // The stored Ledger cache itself is never rewritten with the sum.
-        d.coupon=d.couponLedger<0?(d.couponManual>0?d.couponManual:-1)
-            :RevenueMath.total(d.couponLedger,d.couponManual);
-        long[] losses=RevenueManager.readLosses(p,d.month);
-        if(losses==null)d.lossesValid=false;
-        else{d.lossTiktok=losses[0];d.lossCoupon=losses[1];}
         d.loading=RevenueUpdate.busy(); d.error=p.getString("error",""); d.errorCode=p.getString("errorCode",""); return d;
     }
     static long validateCoupon(String raw,String expected) throws Exception {
@@ -91,7 +94,13 @@ final class RevenueStore {
             return i;
         }
         private static void checkNativeOwner(SharedPreferences p) {
-            if(!p.getString("nativeRevenueV1","").isEmpty())
+            boolean canonical=false;
+            try {
+                String raw=p.getString(ResultCache.KEY,"");
+                JSONObject cache=raw.isEmpty()?null:new JSONObject(raw);
+                canonical=cache!=null&&(cache.optBoolean("localMigrated",false)||cache.optBoolean("nativeOwner",false));
+            } catch(Exception ignored) {}
+            if(canonical||!p.getString("nativeRevenueV1","").isEmpty())
                 throw new IllegalArgumentException("アプリ内の収益管理を開始済みのため、旧サイトの表示値は取り込めません。収益管理画面のCSV取込・手動追加・月間目標設定を使用してください。旧サイトの履歴は「バックアップ・復元」から移行できます。");
         }
         static void checkAvailable(Context c) {

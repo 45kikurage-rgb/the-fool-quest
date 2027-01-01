@@ -332,7 +332,7 @@ public class WidgetInstrumentation extends Instrumentation {
         final java.util.List<android.graphics.Bitmap> screenshots=new java.util.ArrayList<>();
         {
             DisplaySettings saved=DisplaySettings.load(RevenueStore.prefs(c));
-            ok(saved.calendarHeaderMonthAlign==2&&saved.calendarHeaderCategoryAlign==2&&saved.calendarHeaderAmountAlign==2,"all header positions default to actual glyph center");
+            ok(BackupFormat.type("calendarHeaderMonthAlign")==null,"header vertical positions retired (code53 baseline)");
             CalendarRevenueData.Month data=new CalendarRevenueData.Month();
             data.totals[0]=845626;data.totals[1]=646090;data.totals[2]=199536;
             data.days[1][0]=56000;data.days[1][1]=45000;data.days[1][2]=11000;
@@ -379,35 +379,36 @@ public class WidgetInstrumentation extends Instrumentation {
                     }
                 }
                 });
-                for(int position=0;position<3;position++){
-                    final int selectedPosition=position;
-                    ((BackupPreferences)RevenueStore.prefs(c)).raw.edit().putInt("calendarHeaderMonthAlign",position).putInt("calendarHeaderCategoryAlign",(position+1)%3).putInt("calendarHeaderAmountAlign",(position+2)%3).commit();
-                    for(int category=0;category<3;category++){
-                        final int selectedCategory=category;
-                        mainSlice("code42 header dpi="+dpi+" alignment="+position+" category="+category,()->{
-                            android.widget.FrameLayout host=hosts[0];android.view.View tree=trees[0];
+                // code53: baseline alignment. Saved code52 alignment
+                // values must be ignored; all three fields share one
+                // baseline with no translation correction.
+                ((BackupPreferences)RevenueStore.prefs(c)).raw.edit().putInt("calendarHeaderMonthAlign",0).putInt("calendarHeaderCategoryAlign",1).putInt("calendarHeaderAmountAlign",2).commit();
+                for(int category=0;category<3;category++){
+                    final int selectedCategory=category;
+                    mainSlice("code53 header baseline dpi="+dpi+" category="+category,()->{
+                        android.widget.FrameLayout host=hosts[0];android.view.View tree=trees[0];
                         CalendarWidget.buildViews(sized,13042,"2026-11",0,selectedCategory,data,now,411,400).reapply(sized,tree);measureCalendar(host,width,height);
-                        android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);tree.draw(new android.graphics.Canvas(image));
-                        int[] pixels=new int[width*height];image.getPixels(pixels,0,width,0,0,width,height);
                         int[] ids={R.id.calendar_title,R.id.calendar_summary_label,R.id.calendar_summary_amount};
+                        int baseline=-1;
                         for(int i=0;i<3;i++){
-                            android.view.View field=tree.findViewById(ids[i]);int left=0,top=0;
-                            for(android.view.View v=field;v!=tree;v=(android.view.View)v.getParent()){left+=v.getLeft();top+=v.getTop();}
-                            int inkTop=top+field.getHeight(),inkBottom=-1;
-                            for(int y=top;y<top+field.getHeight();y++)for(int x=left;x<left+field.getWidth();x++){
-                                int color=pixels[y*width+x];if(android.graphics.Color.red(color)>180&&android.graphics.Color.green(color)>180&&android.graphics.Color.blue(color)>180){inkTop=Math.min(inkTop,y);inkBottom=Math.max(inkBottom,y);}
-                            }
-                            int selected=(selectedPosition+i)%3;int above=inkTop-top,below=top+field.getHeight()-1-inkBottom;
-                            if(!(inkBottom>=inkTop&&(selected==0?above<=2:selected==1?below<=2:Math.abs(above-below)<=2)))try{png(image,"failed-header-"+dpi+"-"+i+"-"+selected);}catch(Exception ex){throw new RuntimeException(ex);}
-                            ok(inkBottom>=inkTop&&(selected==0?above<=2:selected==1?below<=2:Math.abs(above-below)<=2),"parent-drawn header glyph alignment dpi"+dpi+" field"+i+" mode"+selected+" above"+above+" below"+below+" translation="+field.getTranslationY()+" baseline="+((android.widget.TextView)field).getBaseline()+" lines="+((android.widget.TextView)field).getLayout().getLineCount()+" layoutH="+((android.widget.TextView)field).getLayout().getHeight()+" fieldH="+field.getHeight());
+                            android.widget.TextView field=tree.findViewById(ids[i]);
+                            int top=0;
+                            for(android.view.View v=field;v!=tree;v=(android.view.View)v.getParent())top+=v.getTop();
+                            int fieldBaseline=top+field.getBaseline();
+                            if(baseline<0)baseline=fieldBaseline;
+                            ok(Math.abs(fieldBaseline-baseline)<=1&&field.getTranslationY()==0f,
+                                "header fields share one baseline dpi"+dpi+" field"+i
+                                +" baseline"+fieldBaseline+" expected"+baseline
+                                +" translation"+field.getTranslationY());
                         }
-                        if(dpi==480&&selectedCategory==0)screenshots.add(image);else image.recycle();
-                        });
-                    }
+                        if(dpi==480&&selectedCategory==0){
+                            android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
+                            tree.draw(new android.graphics.Canvas(image));screenshots.add(image);
+                        }
+                    });
                 }
                 mainSlice("code42 rows dpi="+dpi,()->{
                     android.widget.FrameLayout host=hosts[0];android.view.View tree=trees[0];
-                ((BackupPreferences)RevenueStore.prefs(c)).raw.edit().putInt("calendarHeaderMonthAlign",2).putInt("calendarHeaderCategoryAlign",2).putInt("calendarHeaderAmountAlign",2).commit();
                 CalendarWidget.buildViews(sized,13042,"2026-11",0,0,data,now,411,400).reapply(sized,tree);measureCalendar(host,width,height);
                 android.view.View day=((android.view.ViewGroup)tree.findViewById(R.id.calendar_week_0)).getChildAt(0);
                 day=((android.view.ViewGroup)tree.findViewById(R.id.calendar_week_4)).getChildAt(0);
@@ -450,15 +451,10 @@ public class WidgetInstrumentation extends Instrumentation {
         waitForIdleSync();
         runOnMainSync(()->{
             String[] tags={"calendar-header-month","calendar-header-category","calendar-header-amount"};
-            for(int i=0;i<3;i++){
-                android.widget.Spinner select=settingsPage.getWindow().getDecorView().findViewWithTag(tags[i]);
-                ok(select!=null&&select.getCount()==3&&"上".equals(select.getItemAtPosition(0))&&"下".equals(select.getItemAtPosition(1))&&"中央".equals(select.getItemAtPosition(2)),"independent three-choice header setting is available");
-                select.setSelection(i);
-            }
-        });waitForIdleSync();Thread.sleep(100);
-        runOnMainSync(()->button(settingsPage.getWindow().getDecorView(),"設定を保存").performClick());waitForIdleSync();
-        DisplaySettings fromUi=DisplaySettings.load(RevenueStore.prefs(c));
-        ok(fromUi.calendarHeaderMonthAlign==0&&fromUi.calendarHeaderCategoryAlign==1&&fromUi.calendarHeaderAmountAlign==2,"all three user-selected positions save through actual SettingsActivity");
+            for(int i=0;i<3;i++)
+                ok(settingsPage.getWindow().getDecorView().findViewWithTag(tags[i])==null,
+                    "header vertical position setting removed (code53 baseline)");
+        });
         runOnMainSync(settingsPage::finish);waitForIdleSync();new DisplaySettings().save(RevenueStore.prefs(c));
         executor().submit(()->{}).get(30,TimeUnit.SECONDS);
         final Activity rapidHost=startActivitySync(new Intent(c,SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -512,8 +508,8 @@ public class WidgetInstrumentation extends Instrumentation {
             host.deleteAppWidgetId(id);
         }
         host.stopListening();runOnMainSync(rapidHost::finish);waitForIdleSync();
-        DisplaySettings keep=DisplaySettings.load(RevenueStore.prefs(c));keep.calendarHeaderMonthAlign=0;keep.calendarHeaderCategoryAlign=1;keep.calendarHeaderAmountAlign=2;keep.save(RevenueStore.prefs(c));
-        DisplaySettings restored=DisplaySettings.load(RevenueStore.prefs(c));ok(restored.calendarHeaderMonthAlign==0&&restored.calendarHeaderCategoryAlign==1&&restored.calendarHeaderAmountAlign==2,"independent header preferences survive load/save");
+        DisplaySettings keep=DisplaySettings.load(RevenueStore.prefs(c));keep.save(RevenueStore.prefs(c));
+        ok(DisplaySettings.load(RevenueStore.prefs(c))!=null,"display settings survive load/save without header positions");
         new DisplaySettings().save(RevenueStore.prefs(c));
     }
 
@@ -1569,8 +1565,7 @@ public class WidgetInstrumentation extends Instrumentation {
                 result.putString("stream","PASS "+checks+" native offline checks");finish(ActivityResult.OK,result);return;
             }
             if("reboot".equals(args.getString("mode"))){
-                DisplaySettings headerPositions=DisplaySettings.load(RevenueStore.prefs(c));
-                ok(headerPositions.calendarHeaderMonthAlign==0&&headerPositions.calendarHeaderCategoryAlign==1&&headerPositions.calendarHeaderAmountAlign==2,"three header positions survive real reboot");
+                ok(DisplaySettings.load(RevenueStore.prefs(c))!=null,"display settings survive real reboot");
                 int forecastId=RevenueStore.prefs(c).getInt("test.forecastWidget",-1);
                 ok(forecastId>0&&!CalendarWidgetState.forecastVisible(c,forecastId),"forecast hidden state survives process and device restart");
                 RevenueStore.Data cached=RevenueStore.read(c);ok(cached.coupon>=0&&cached.couponAt>0,"reboot saved data");
@@ -1835,7 +1830,7 @@ public class WidgetInstrumentation extends Instrumentation {
             couponDailyContractChecks();
             payFetchEntryChecks();
             nativeRevenueChecks();
-            DisplaySettings persistedHeader=DisplaySettings.load(RevenueStore.prefs(c));persistedHeader.calendarHeaderMonthAlign=0;persistedHeader.calendarHeaderCategoryAlign=1;persistedHeader.calendarHeaderAmountAlign=2;persistedHeader.save(RevenueStore.prefs(c));
+            DisplaySettings.load(RevenueStore.prefs(c)).save(RevenueStore.prefs(c));
             result.putString("stream","PASS "+checks+" native Android checks; Coupon "+live.coupon+"; screenshots "+output);
             finish(ActivityResult.OK,result);
         }catch(Throwable e){result.putString("stream","FAIL "+checks+" "+android.util.Log.getStackTraceString(e));finish(ActivityResult.FAIL,result);}

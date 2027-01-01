@@ -13,11 +13,13 @@ final class BackupFormat {
     static final Set<String> INTS=new HashSet<>(Arrays.asList(
         "text","background","colorTotal","colorTiktok","colorCoupon","colorTargetLine","targetLineWidth",
         "colorTargetMarker","gaugeTickDivisor","colorPaceAchieved","colorPaceBehind","colorPaceLow","colorSecondLap",
-        "calendarHeaderMonthAlign","calendarHeaderCategoryAlign","calendarHeaderAmountAlign",
         "dailyTotalScalePct",
         "opacity","font","left","right","top","bottom","gap","gauge","textGap"));
     static final Set<String> LONGS=new HashSet<>(Arrays.asList("goalTotal","goalTiktok","goalCoupon","tiktok","coupon","importAt","couponAt"));
-    static final Set<String> STRINGS=new HashSet<>(Arrays.asList("nativeRevenueV1","couponRevenueMonthlyV1","couponRevenueDailyV2","importMonth","couponMonth"));
+    static final Set<String> STRINGS=new HashSet<>(Arrays.asList("nativeRevenueV1","couponRevenueMonthlyV1","couponRevenueDailyV2","importMonth","couponMonth","resultCacheV1"));
+    /** Retired in code53 (baseline alignment): read over in old backups. */
+    static final Set<String> RETIRED=new HashSet<>(Arrays.asList(
+        "calendarHeaderMonthAlign","calendarHeaderCategoryAlign","calendarHeaderAmountAlign"));
     static String type(String k){
         if(INTS.contains(k)||k.matches("calendar\\.(filter|summary|forecastHidden)\\.[0-9]+"))return "int";
         if(LONGS.contains(k))return "long";
@@ -36,7 +38,7 @@ final class BackupFormat {
      * too and are light by explicit instruction, although they live in
      * DisplaySettings.
      */
-    static boolean lightKey(String k){return k.startsWith("calendar.")||"dailyTotalScalePct".equals(k)||"dailyTotalBold".equals(k);}
+    static boolean lightKey(String k){return k.startsWith("calendar.")||"dailyTotalScalePct".equals(k)||"dailyTotalBold".equals(k)||"resultCacheV1".equals(k);}
     static Map<String,Object> select(Map<String,?> source){
         Map<String,Object> out=new TreeMap<>();
         for(Map.Entry<String,?> e:source.entrySet())if(type(e.getKey())!=null)out.put(e.getKey(),e.getValue());
@@ -95,7 +97,9 @@ final class BackupFormat {
         if(data.length()>2048)throw new IllegalArgumentException("設定件数が多すぎます");
         Map<String,Object> out=new TreeMap<>();
         for(Iterator<String> it=data.keys();it.hasNext();){
-            String k=it.next(),t=type(k);JSONObject v=data.getJSONObject(k);
+            String k=it.next();
+            if(RETIRED.contains(k))continue; // code53: saved values are ignored
+            String t=type(k);JSONObject v=data.getJSONObject(k);
             if(t==null||!t.equals(v.getString("type")))throw new IllegalArgumentException("未対応の設定です："+k);
             Object value=v.get("value");
             if(t.equals("string")){if(!(value instanceof String))throw new IllegalArgumentException("文字設定が不正です");}
@@ -109,11 +113,14 @@ final class BackupFormat {
             }
             out.put(k,value);
         }
-        for(String key:Arrays.asList("calendarHeaderMonthAlign","calendarHeaderCategoryAlign","calendarHeaderAmountAlign")){
-            Object value=out.get(key);if(value!=null&&((Integer)value<0||(Integer)value>2))throw new IllegalArgumentException("上段の表示位置が不正です");
-        }
         Object nativeData=out.get("nativeRevenueV1");
         if(nativeData!=null)RevenueManager.validate(new JSONObject((String)nativeData));
+        Object cacheData=out.get("resultCacheV1");
+        if(cacheData!=null){
+            JSONObject cache=new JSONObject((String)cacheData);
+            CanonicalState.validate(CanonicalState.normalize(
+                ResultSyncCore.stateBody(cache.getJSONObject("state"))));
+        }
         for(String k:Arrays.asList("importMonth","couponMonth"))if(out.containsKey(k)&&!RevenueMath.validMonth((String)out.get(k)))throw new IllegalArgumentException("保存月が不正です");
         for(String k:LONGS)if(out.containsKey(k)&&((Long)out.get(k))<0)throw new IllegalArgumentException("保存金額が不正です");
         if(out.containsKey("couponRevenueMonthlyV1")){
@@ -147,6 +154,10 @@ final class BackupFormat {
             JSONArray couponManual=n.optJSONArray("couponManual");if(couponManual!=null)count+=couponManual.length();
         }
         for(String k:Arrays.asList("couponRevenueMonthlyV1","couponRevenueDailyV2"))if(p.containsKey(k))count+=new JSONObject((String)p.get(k)).length();
+        if(p.containsKey("resultCacheV1")){
+            JSONObject state=new JSONObject((String)p.get("resultCacheV1")).getJSONObject("state");
+            count+=state.getJSONObject("months").length()+state.getJSONArray("entries").length();
+        }
         if(p.containsKey("tiktok"))count++;if(p.containsKey("coupon"))count++;
         return count;
     }

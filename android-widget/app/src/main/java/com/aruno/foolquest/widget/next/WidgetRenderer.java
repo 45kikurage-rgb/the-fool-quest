@@ -71,24 +71,25 @@ final class WidgetRenderer {
             c.drawRoundRect(new RectF(l.left,gy,trackRight,gy+gauge),gauge/2,gauge/2,p);
             long lap=RevenueMath.lapCount(values[i],goals[i]);
             float fill=RevenueMath.progress(values[i],goals[i]);
-            boolean layered=lap>=2 && s.isSecondLap(values[i],goals[i],data.month,now);
-            int active=GaugePalette.currentColor(lap,s.paceAchieved,s.secondLap);
+            DisplaySettings.GaugeColors gaugeColors=
+                s.gaugeColors(values[i],goals[i],data.month,now,colors[i]);
+            boolean layered=gaugeColors.layered;
             if(layered){
-                p.setColor(GaugePalette.previousColor(lap,s.paceAchieved,s.secondLap));
-                if(GaugeDrawing.rainbowLap(lap-1))GaugeDrawing.rainbow(c,p,l.left,gy,trackWidth,gauge);
+                p.setColor(gaugeColors.base);
+                if(gaugeColors.baseRainbow)GaugeDrawing.rainbow(c,p,l.left,gy,trackWidth,gauge);
                 else c.drawRoundRect(new RectF(l.left,gy,trackRight,gy+gauge),gauge/2,gauge/2,p);
-                p.setColor(active);
-                if(GaugeDrawing.rainbowLap(lap))GaugeDrawing.rainbow(c,p,l.left,gy,trackWidth*fill,gauge);
+                p.setColor(gaugeColors.overlay);
+                if(gaugeColors.overlayRainbow)GaugeDrawing.rainbow(c,p,l.left,gy,trackWidth*fill,gauge);
                 else c.drawRect(l.left,gy,l.left+trackWidth*fill,gy+gauge,p);
             }else if(fill>0){
-                p.setColor(s.gaugeColor(values[i],goals[i],data.month,now,colors[i]));
+                p.setColor(gaugeColors.base);
                 c.drawRoundRect(new RectF(l.left,gy,l.left+trackWidth*fill,gy+gauge),gauge/2,gauge/2,p);
             }
             GaugeDrawing.divisions(c,l.left,gy,trackWidth,gauge,1f/s.tickDivisor,2f);
             if(i==0)GaugeDrawing.targetMarker(c,l.left,gy,trackWidth,gauge,
                 RevenueMath.targetProgress(data.month,goals[i],now),s.targetMarkerColor);
             if(lap>=2){
-                GaugeDrawing.lapLabel(context,c,lap,layered?active:GaugePalette.PACE_UNKNOWN,l.right,gy,gauge);
+                GaugeDrawing.lapLabel(context,c,lap,layered?gaugeColors.overlay:GaugePalette.PACE_UNKNOWN,l.right,gy,gauge);
             }
         }
         if(l.footerHeight>0){

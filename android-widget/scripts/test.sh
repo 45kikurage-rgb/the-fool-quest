@@ -40,6 +40,8 @@ if [[ -n "${ANDROID_JAR:-}" && -n "${ANDROID_BUILD_TOOLS:-}" ]]; then
   echo '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  build/deps/json.jar' | sha256sum -c
   "$WIDGET_JAVAC" --release 8 -encoding UTF-8 -classpath "build/classes:build/deps/json.jar:$ANDROID_JAR" -d build/test tests/BackupFormatTest.java
   java -cp "build/test:build/classes:build/deps/json.jar:$ANDROID_JAR" com.aruno.foolquest.widget.next.BackupFormatTest
+  "$WIDGET_JAVAC" --release 8 -encoding UTF-8 -classpath "build/classes:build/deps/json.jar:$ANDROID_JAR" -d build/test tests/CanonicalStateTest.java
+  java -cp "build/test:build/classes:build/deps/json.jar:$ANDROID_JAR" com.aruno.foolquest.widget.next.CanonicalStateTest
   python3 scripts/test-backup-failure.py build/deps/json.jar
   python3 scripts/test-widget-render-order.py
   python3 scripts/test-revenue-ownership.py build/deps/json.jar

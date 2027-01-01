@@ -77,16 +77,16 @@ final class NativeWidgetViews {
             RemoteViews bar=new RemoteViews(c.getPackageName(),R.layout.gauge_adaptive);
             long lap=RevenueMath.lapCount(values[i],goals[i]);
             float progress=RevenueMath.progress(values[i],goals[i]);
-            boolean layered=lap>=2 && s.isSecondLap(values[i],goals[i],d.month,now);
-            int current=GaugePalette.currentColor(lap,s.paceAchieved,s.secondLap);
-            int previous=GaugePalette.previousColor(lap,s.paceAchieved,s.secondLap);
-            int base=layered?previous:s.gaugeColor(values[i],goals[i],d.month,now,colors[i]);
+            DisplaySettings.GaugeColors gaugeColors=
+                s.gaugeColors(values[i],goals[i],d.month,now,colors[i]);
+            boolean layered=gaugeColors.layered;
             int trackWidth=Math.max(1,Math.round(content-GaugePalette.LAP_LABEL_WIDTH_DP));
             Bitmap track=gauge(c,s.text,
-                base,layered?1f:progress,layered?current:0,layered?progress:0f,
+                gaugeColors.base,layered?1f:progress,
+                layered?gaugeColors.overlay:0,layered?progress:0f,
                 false,gauge,
                 trackWidth,result.font,
-                layered&&GaugeDrawing.rainbowLap(lap-1),layered&&GaugeDrawing.rainbowLap(lap));
+                gaugeColors.baseRainbow,gaugeColors.overlayRainbow);
             Canvas annotations=dpCanvas(c,track);
             GaugeDrawing.divisions(annotations,0,GaugePalette.MARKER_OVERHANG_DP,trackWidth,gauge,
                 1f/s.tickDivisor,c.getResources().getDisplayMetrics().density);
@@ -96,7 +96,7 @@ final class NativeWidgetViews {
             String suffix=lap>=2?"×"+lap:"";
             Bitmap label=bitmap(c,GaugePalette.LAP_LABEL_WIDTH_DP,gauge+2*GaugePalette.MARKER_OVERHANG_DP);
             Canvas labelCanvas=dpCanvas(c,label);
-            GaugeDrawing.lapLabel(c,labelCanvas,lap,layered?current:GaugePalette.PACE_UNKNOWN,
+            GaugeDrawing.lapLabel(c,labelCanvas,lap,layered?gaugeColors.overlay:GaugePalette.PACE_UNKNOWN,
                 GaugePalette.LAP_LABEL_WIDTH_DP,GaugePalette.MARKER_OVERHANG_DP,gauge);
             bar.setImageViewBitmap(R.id.lap_label,label);
             bar.setContentDescription(R.id.lap_label,suffix);

@@ -51,6 +51,9 @@ final class RevenueUpdate {
                         catch(Exception unavailable){/* Keep the monthly reader and last verified snapshot independent. */}
                     }
                 }catch(RuntimeException ignored){/* Daily refresh must not block completion. */}
+                // Canonical state fetch + unsent ops resend (code53 §3).
+                // Independent of the monthly/daily readers above.
+                try{ResultCache.syncNow(app);}catch(RuntimeException ignored){}
             } finally { complete(app); }
         }); } catch(RuntimeException unavailable) {
             try { RevenueStore.saveFailure(app,"SCHEDULE"); }

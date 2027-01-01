@@ -68,6 +68,10 @@ public class Log {
   public static int w(String tag,String message,Throwable error){return 0;}
 }
 """,
+    "android/os/Build.java": """
+package android.os;
+public class Build {public static final String MANUFACTURER="fixture",MODEL="fixture";}
+""",
     package + "/FixtureDependencies.java": """
 package com.aruno.foolquest.widget.next;
 import android.content.Context;
@@ -83,6 +87,8 @@ final class BackupCoordinator {
   static BackupCoordinator get(Context context){
     synchronized(LOCK){return instances.computeIfAbsent(context,key->new BackupCoordinator());}
   }
+  void capture(String kind,boolean force){}
+  void failure(Exception e){}
 }
 final class Memory implements SharedPreferences {
   private Map<String,Object> values=new HashMap<>();
@@ -114,6 +120,14 @@ final class RevenueUpdate {static boolean busy(){return false;}}
 final class RevenueFailure {static String label(String code){return code;}}
 final class CouponDailyReader {
   static JSONObject snapshot(SharedPreferences preferences,String month){return null;}
+}
+final class ResultApi implements ResultSyncCore.Transport {
+  static ResultApi create(Context context){return null;}
+  public ResultSyncCore.Response getState(){return null;}
+  public ResultSyncCore.Response postOps(JSONObject request){return null;}
+}
+final class ResultToken {
+  static boolean isSet(Context context){return false;}
 }
 """,
     package + "/RevenueOwnershipFixture.java": """
@@ -260,6 +274,8 @@ with tempfile.TemporaryDirectory(prefix="aruno-revenue-ownership-") as folder:
     for name in (
         "RevenueStore", "RevenueManager", "RevenueMath", "CalendarRevenueData",
         "CalendarDateMath", "VatonRevenueCsv", "BackupFormat",
+        "CanonicalState", "MonthSummary", "HistoryRows", "LegacyMigration",
+        "ResultSyncCore", "ResultWire", "CanonicalExport", "ResultCache",
     ):
         relative = Path(package) / (name + ".java")
         path = root / relative
