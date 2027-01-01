@@ -36,10 +36,13 @@ public class RevenueMathTest {
         eq(RevenueMath.percent(30000,10000),"300.00%");
         eq(RevenueMath.percent(1380000,1200000),"115.00%");
         eq(RevenueMath.percent(2400000,1200000),"200.00%");
-        // Gauge percent: current month only; past/future months show none.
+        // Classic gauge form: current month only; past/future months amount-only.
         long jan1=java.time.ZonedDateTime.of(2027,1,15,12,0,0,0,java.time.ZoneId.of("Asia/Tokyo")).toInstant().toEpochMilli();
+        eq(RevenueMath.classicGauge("2027-01",jan1),true);
+        eq(RevenueMath.classicGauge("2026-12",jan1),false);
+        eq(RevenueMath.classicGauge("2027-02",jan1),false);
         eq(RevenueMath.gaugePercent("2027-01",50,850000,jan1),"0.01%");
-        eq(RevenueMath.gaugePercent("2027-01",RevenueMath.UNKNOWN,850000,jan1),"—");
+        eq(RevenueMath.gaugePercent("2027-01",RevenueMath.UNKNOWN,850000,jan1),"—%");
         eq(RevenueMath.gaugePercent("2026-12",1514660,1000000,jan1),"");
         eq(RevenueMath.gaugePercent("2027-02",100,1000000,jan1),"");
         eq(RevenueMath.progress(500000,1000000),.5f);

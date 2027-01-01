@@ -36,22 +36,27 @@ final class NativeWidgetViews {
         float content=innerW-left-right;
         float font=Float.MAX_VALUE;
         Paint measure=new Paint();measure.setTypeface(c.getResources().getFont(R.font.aru_widget_rounded));measure.setTextSize(100);
-        // Amount right-aligned, no goal; percent only in the current month
-        // (user decisions 2027-01-01). Column weights 16/29/23 redistribute
-        // over the hidden slash/goal columns when percent is shown.
+        // Current month keeps the classic form (amount/goal, percent, colored
+        // extending bar); past/future months show the amount only, right-aligned
+        // (user decision 2027-01-01).
         long now=System.currentTimeMillis();
-        boolean showPercent=RevenueMath.month(now).equals(d.month);
+        boolean classic=RevenueMath.classicGauge(d.month,now);
         long[] values=d.values();long[] goals=d.goals();
         String[] percents=new String[3];
         for(int i=0;i<3;i++)percents[i]=RevenueMath.gaugePercent(d.month,values[i],goals[i],now);
-        float amountShare=showPercent?.84f*29f/52f:.84f;
-        float percentShare=.84f*23f/52f;
-        float[] available={content*.16f-2,content*amountShare-3,content*percentShare-2};
-        String[] reserved={"Coupon","¥9,999,999","999.99%"};
-        for(int j=0;j<(showPercent?3:2);j++)font=Math.min(font,available[j]*100/measure.measureText(reserved[j]));
+        float[] available=classic
+            ?new float[]{content*.16f-2,content*.29f-3,content*.03f,content*.29f-3,content*.23f-2}
+            :new float[]{content*.16f-2,content*.84f-3};
+        String[] reserved=classic
+            ?new String[]{"Coupon","¥9,999,999","/","¥9,999,999","9999.99%"}
+            :new String[]{"Coupon","¥9,999,999"};
+        for(int j=0;j<reserved.length;j++)font=Math.min(font,available[j]*100/measure.measureText(reserved[j]));
         for(int i=0;i<3;i++){
             font=Math.min(font,available[1]*100/measure.measureText(RevenueMath.moneyNet(values[i])));
-            if(showPercent)font=Math.min(font,available[2]*100/measure.measureText(percents[i]));
+            if(classic){
+                font=Math.min(font,available[3]*100/measure.measureText(RevenueMath.money(goals[i])));
+                font=Math.min(font,available[4]*100/measure.measureText(percents[i]));
+            }
         }
         float widthFont=font;
         // Photo two is the 32-unit midpoint. Let both sides of that midpoint
@@ -71,12 +76,11 @@ final class NativeWidgetViews {
         rv.setInt(R.id.widget_panel,"setBackgroundColor",(s.background&0xffffff)|(Math.round(s.opacity*2.55f)<<24));
         rv.setInt(R.id.row_gap_one,"setMinimumHeight",px(c,gap));
         rv.setInt(R.id.row_gap_two,"setMinimumHeight",px(c,gap));
+        int[] colors={s.total,s.tiktok,s.coupon};
         for(int i=0;i<3;i++){
-            String[] texts={WidgetRenderer.LABELS[i],RevenueMath.moneyNet(values[i]),"","",percents[i]};
-            rv.setViewVisibility(TEXT[i][2],View.GONE);
-            rv.setViewVisibility(TEXT[i][3],View.GONE);
-            rv.setViewVisibility(TEXT[i][4],showPercent?View.VISIBLE:View.GONE);
-            for(int j=0;j<5;j++){ if(j==2||j==3)continue; if(j==4&&!showPercent)continue;
+            String[] texts={WidgetRenderer.LABELS[i],RevenueMath.moneyNet(values[i]),"/",RevenueMath.money(goals[i]),percents[i]};
+            for(int j=2;j<5;j++)rv.setViewVisibility(TEXT[i][j],classic?View.VISIBLE:View.GONE);
+            for(int j=0;j<5;j++){ if(!classic&&j>=2)continue;
                 rv.setTextViewText(TEXT[i][j],texts[j]);rv.setTextColor(TEXT[i][j],s.text);
                 rv.setTextViewTextSize(TEXT[i][j],TypedValue.COMPLEX_UNIT_DIP,result.font);
                 rv.setFloat(TEXT[i][j],"setTextScaleX",textScale);
@@ -84,13 +88,39 @@ final class NativeWidgetViews {
             rv.setViewPadding(ROW[i],0,0,0,0);
             rv.setViewPadding(HOLDER[i],0,px(c,spacing.textGap),0,0);
             RemoteViews bar=new RemoteViews(c.getPackageName(),R.layout.gauge_adaptive);
-            // Bar stays as a grayscale track at zero; it does not extend.
-            int trackWidth=Math.max(1,Math.round(content));
-            Bitmap track=gauge(c,s.text,0,0f,0,0f,false,gauge,trackWidth,result.font,false,false);
-            bar.setImageViewBitmap(R.id.gauge_image,track);
             Bitmap label=bitmap(c,GaugePalette.LAP_LABEL_WIDTH_DP,gauge+2*GaugePalette.MARKER_OVERHANG_DP);
+            if(classic){
+                long lap=RevenueMath.lapCount(values[i],goals[i]);
+                float progress=RevenueMath.progress(values[i],goals[i]);
+                boolean layered=lap>=2 && s.isSecondLap(values[i],goals[i],d.month,now);
+                int current=GaugePalette.currentColor(lap,s.paceAchieved,s.secondLap);
+                int previous=GaugePalette.previousColor(lap,s.paceAchieved,s.secondLap);
+                int base=layered?previous:s.gaugeColor(values[i],goals[i],d.month,now,colors[i]);
+                int trackWidth=Math.max(1,Math.round(content-GaugePalette.LAP_LABEL_WIDTH_DP));
+                Bitmap track=gauge(c,s.text,
+                    base,layered?1f:progress,layered?current:0,layered?progress:0f,
+                    false,gauge,
+                    trackWidth,result.font,
+                    layered&&GaugeDrawing.rainbowLap(lap-1),layered&&GaugeDrawing.rainbowLap(lap));
+                Canvas annotations=dpCanvas(c,track);
+                GaugeDrawing.divisions(annotations,0,GaugePalette.MARKER_OVERHANG_DP,trackWidth,gauge,
+                    1f/s.tickDivisor,c.getResources().getDisplayMetrics().density);
+                if(i==0)GaugeDrawing.targetMarker(annotations,0,GaugePalette.MARKER_OVERHANG_DP,
+                    trackWidth,gauge,RevenueMath.targetProgress(d.month,goals[i],now),s.targetMarkerColor);
+                bar.setImageViewBitmap(R.id.gauge_image,track);
+                String suffix=lap>=2?"×"+lap:"";
+                Canvas labelCanvas=dpCanvas(c,label);
+                GaugeDrawing.lapLabel(c,labelCanvas,lap,layered?current:GaugePalette.PACE_UNKNOWN,
+                    GaugePalette.LAP_LABEL_WIDTH_DP,GaugePalette.MARKER_OVERHANG_DP,gauge);
+                bar.setContentDescription(R.id.lap_label,suffix);
+            }else{
+                // Past/future months: bar stays a grayscale track at zero.
+                int trackWidth=Math.max(1,Math.round(content));
+                Bitmap track=gauge(c,s.text,0,0f,0,0f,false,gauge,trackWidth,result.font,false,false);
+                bar.setImageViewBitmap(R.id.gauge_image,track);
+                bar.setContentDescription(R.id.lap_label,"");
+            }
             bar.setImageViewBitmap(R.id.lap_label,label);
-            bar.setContentDescription(R.id.lap_label,"");
             rv.removeAllViews(HOLDER[i]);CalendarWidget.addStable(rv,HOLDER[i],bar,0);
         }
         rv.setTextViewText(R.id.widget_footer,status);rv.setTextColor(R.id.widget_footer,s.text);
