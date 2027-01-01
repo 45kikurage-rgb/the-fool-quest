@@ -21,23 +21,33 @@ final class WidgetRenderer {
         Render result=new Render();
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); p.setTypeface(context.getResources().getFont(R.font.aru_widget_rounded));
         WidgetLayout l=new WidgetLayout(w,h,s.left,s.right,s.top,s.bottom,s.gap);
-        long[] values=data.values(); String[] current=new String[3];
+        long[] values=data.values(); long[] goals=data.goals();
+        String[] current=new String[3]; String[] percents=new String[3];
+        long now=System.currentTimeMillis();
+        boolean showPercent=RevenueMath.month(now).equals(data.month);
         float font=s.font;
-        for(int i=0;i<3;i++)current[i]=RevenueMath.moneyNet(values[i]);
-        // Amount only, right-aligned at the row end: no goal, no percent.
-        float amountWidth=l.right-l.labelEnd-3;
+        for(int i=0;i<3;i++){current[i]=RevenueMath.moneyNet(values[i]);percents[i]=RevenueMath.gaugePercent(data.month,values[i],goals[i],now);}
+        // Amount right-aligned, no goal; percent only in the current month.
+        float percentWidth=showPercent?(l.right-l.labelEnd)*23f/52f:0;
+        float amountWidth=l.right-l.labelEnd-3-percentWidth;
         p.setTextSize(font);
         font=Math.min(font,s.font*l.labelWidth()/p.measureText("Coupon"));
         font=Math.min(font,s.font*amountWidth/p.measureText("¥9,999,999"));
-        for(int i=0;i<3;i++)font=Math.min(font,s.font*amountWidth/p.measureText(current[i]));
+        if(showPercent)font=Math.min(font,s.font*percentWidth/p.measureText("999.99%"));
+        for(int i=0;i<3;i++){
+            font=Math.min(font,s.font*amountWidth/p.measureText(current[i]));
+            if(showPercent)font=Math.min(font,s.font*percentWidth/p.measureText(percents[i]));
+        }
         float gauge=Math.min(s.gauge,Math.max(1,l.rowHeight*.2f));
         font=Math.max(1,Math.min(font,(l.rowHeight-gauge-3)/1.3f));
         // Small-font hinting is not perfectly proportional to measurements at the
         // larger reference size. Validate the final raster font before drawing.
         p.setTextSize(font);
         for(int attempt=0;attempt<100&&font>1;attempt++){
-            boolean fits=p.measureText("Coupon")<=l.labelWidth()&&p.measureText("¥9,999,999")<=amountWidth;
-            for(int i=0;i<3;i++)fits&=p.measureText(current[i])<=amountWidth;
+            boolean fits=p.measureText("Coupon")<=l.labelWidth()&&p.measureText("¥9,999,999")<=amountWidth
+                &&(!showPercent||p.measureText("999.99%")<=percentWidth);
+            for(int i=0;i<3;i++)fits&=p.measureText(current[i])<=amountWidth
+                &&(!showPercent||p.measureText(percents[i])<=percentWidth);
             if(fits)break;
             font=Math.max(1,font-.1f);p.setTextSize(font);
         }
@@ -57,7 +67,9 @@ final class WidgetRenderer {
             int i=DISPLAY_ORDER[row];
             float y=l.top+row*(rowHeight+gap), baseline=y-fm.top;
             p.setColor(s.text);p.setTextAlign(Paint.Align.LEFT);c.drawText(LABELS[i],l.left,baseline,p);
-            p.setTextAlign(Paint.Align.RIGHT);c.drawText(current[i],l.right,baseline,p);
+            p.setTextAlign(Paint.Align.RIGHT);
+            c.drawText(current[i],showPercent?l.right-percentWidth:l.right,baseline,p);
+            if(showPercent)c.drawText(percents[i],l.right,baseline,p);
             float gy=y+rowHeight-gauge;
             // Bar stays as a grayscale track at zero; it does not extend.
             p.setColor(Color.argb(72,Color.red(s.text),Color.green(s.text),Color.blue(s.text)));

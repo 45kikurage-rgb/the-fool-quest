@@ -29,6 +29,11 @@ public final class RevenueMath {
         return value==UNKNOWN||goal<=0?"—%":
             String.format(Locale.US,"%.2f%%",(double)value/goal*100);
     }
+    /** Gauge percent: current month only (user decision 2027-01-01); unknown is "—". */
+    public static String gaugePercent(String displayedMonth,long value,long goal,long time){
+        if(!month(time).equals(displayedMonth))return "";
+        return value==UNKNOWN||goal<=0?"—":percentNet(value,goal);
+    }
     public static String month(long time) { return date("yyyy-MM", time); }
     public static String date(String pattern, long time) {
         SimpleDateFormat f = new SimpleDateFormat(pattern, Locale.JAPAN);

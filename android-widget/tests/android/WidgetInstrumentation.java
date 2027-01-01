@@ -89,7 +89,11 @@ public class WidgetInstrumentation extends Instrumentation {
                 android.widget.ImageView lapLabel=holder.findViewById(R.id.lap_label);
                 long lap=RevenueMath.lapCount(data.values()[row],data.goals()[row]);
                 ok(lapLabel.getContentDescription().toString().equals(""),"no lap suffix: amount-only gauge");
-                for(int col=2;col<5;col++)ok(tree[0].findViewById(NativeWidgetViews.TEXT[row][col]).getVisibility()==android.view.View.GONE,"goal and percent columns hidden");
+                for(int col=2;col<4;col++)ok(tree[0].findViewById(NativeWidgetViews.TEXT[row][col]).getVisibility()==android.view.View.GONE,"slash and goal columns hidden");
+                boolean currentMonth=RevenueMath.month(System.currentTimeMillis()).equals(data.month);
+                android.view.View percentView=tree[0].findViewById(NativeWidgetViews.TEXT[row][4]);
+                ok(percentView.getVisibility()==(currentMonth?android.view.View.VISIBLE:android.view.View.GONE),"percent column only in current month");
+                if(currentMonth)ok(((android.widget.TextView)percentView).getText().toString().equals(RevenueMath.gaugePercent(data.month,data.values()[row],data.goals()[row],System.currentTimeMillis())),"percent text matches gaugePercent");
                 ok(Math.abs(lapLabel.getWidth()/density-GaugePalette.LAP_LABEL_WIDTH_DP)<1,"every row reserves the same suffix width");
                 ok(bar.getHeight()>0&&bar.getHeight()<tree[0].findViewById(NativeWidgetViews.ROW[row]).getHeight(),"gauge has visible height and fits its row");
                 ok(bar.getHeight()/density>=result[0].gauge-1,"native image retains at least the requested bar height");

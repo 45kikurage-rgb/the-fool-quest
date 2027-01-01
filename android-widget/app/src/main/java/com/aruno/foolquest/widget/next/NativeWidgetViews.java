@@ -36,12 +36,23 @@ final class NativeWidgetViews {
         float content=innerW-left-right;
         float font=Float.MAX_VALUE;
         Paint measure=new Paint();measure.setTypeface(c.getResources().getFont(R.font.aru_widget_rounded));measure.setTextSize(100);
-        // Amount only, right-aligned: no goal, no percent (user decision 2027-01-01).
-        float[] available={content*.16f-2,content*.84f-3};
-        String[] reserved={"Coupon","¥9,999,999"};
-        long[] values=d.values();
-        for(int j=0;j<2;j++)font=Math.min(font,available[j]*100/measure.measureText(reserved[j]));
-        for(int i=0;i<3;i++)font=Math.min(font,available[1]*100/measure.measureText(RevenueMath.moneyNet(values[i])));
+        // Amount right-aligned, no goal; percent only in the current month
+        // (user decisions 2027-01-01). Column weights 16/29/23 redistribute
+        // over the hidden slash/goal columns when percent is shown.
+        long now=System.currentTimeMillis();
+        boolean showPercent=RevenueMath.month(now).equals(d.month);
+        long[] values=d.values();long[] goals=d.goals();
+        String[] percents=new String[3];
+        for(int i=0;i<3;i++)percents[i]=RevenueMath.gaugePercent(d.month,values[i],goals[i],now);
+        float amountShare=showPercent?.84f*29f/52f:.84f;
+        float percentShare=.84f*23f/52f;
+        float[] available={content*.16f-2,content*amountShare-3,content*percentShare-2};
+        String[] reserved={"Coupon","¥9,999,999","999.99%"};
+        for(int j=0;j<(showPercent?3:2);j++)font=Math.min(font,available[j]*100/measure.measureText(reserved[j]));
+        for(int i=0;i<3;i++){
+            font=Math.min(font,available[1]*100/measure.measureText(RevenueMath.moneyNet(values[i])));
+            if(showPercent)font=Math.min(font,available[2]*100/measure.measureText(percents[i]));
+        }
         float widthFont=font;
         // Photo two is the 32-unit midpoint. Let both sides of that midpoint
         // change the actual glyph height; condense only when a larger font
@@ -61,9 +72,11 @@ final class NativeWidgetViews {
         rv.setInt(R.id.row_gap_one,"setMinimumHeight",px(c,gap));
         rv.setInt(R.id.row_gap_two,"setMinimumHeight",px(c,gap));
         for(int i=0;i<3;i++){
-            String[] texts={WidgetRenderer.LABELS[i],RevenueMath.moneyNet(values[i]),"","",""};
-            for(int j=2;j<5;j++)rv.setViewVisibility(TEXT[i][j],View.GONE);
-            for(int j=0;j<2;j++){
+            String[] texts={WidgetRenderer.LABELS[i],RevenueMath.moneyNet(values[i]),"","",percents[i]};
+            rv.setViewVisibility(TEXT[i][2],View.GONE);
+            rv.setViewVisibility(TEXT[i][3],View.GONE);
+            rv.setViewVisibility(TEXT[i][4],showPercent?View.VISIBLE:View.GONE);
+            for(int j=0;j<5;j++){ if(j==2||j==3)continue; if(j==4&&!showPercent)continue;
                 rv.setTextViewText(TEXT[i][j],texts[j]);rv.setTextColor(TEXT[i][j],s.text);
                 rv.setTextViewTextSize(TEXT[i][j],TypedValue.COMPLEX_UNIT_DIP,result.font);
                 rv.setFloat(TEXT[i][j],"setTextScaleX",textScale);
